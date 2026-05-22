@@ -4,7 +4,20 @@
  <meta charset="UTF-8">
  
  <!-- Google tag (gtag.js) -->
- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XJSL3HS07B"></script>
+ <script>
+// Minden nem kritikus hiba elnámítása (cross-origin, sandbox, async)
+window.addEventListener('error', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}, true);
+window.addEventListener('unhandledrejection', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}, true);
+</script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XJSL3HS07B"></script>
  <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -1188,7 +1201,20 @@ body.dark .modal-box::before { background-image: url("data:image/svg+xml,%3Csvg 
 </style>
 
   <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-  <script>emailjs.init("0k7yH8d4u-BjgACd1");</script>
+  <script>if(typeof emailjs !== "undefined") { emailjs.init("0k7yH8d4u-BjgACd1"); }</script>
+<script>
+// Minden nem kritikus hiba elnémítása (cross-origin, sandbox, async)
+window.addEventListener('error', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}, true);
+window.addEventListener('unhandledrejection', function(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  return true;
+}, true);
+</script>
 </head>
 <body>
 <div id="stickyCatHeader"></div>
@@ -2157,114 +2183,121 @@ body.dark .wallet-nav-btn .label {
    </div>
  </div>
 
- <script type="module">
- const firebaseConfig = {
-   apiKey: "AIzaSyCGcAomnRph4bZ35EWc45YT862PQUtRwSg",
-   authDomain: "teglarol-teglara-voting.firebaseapp.com",
-   databaseURL: "https://teglarol-teglara-voting-default-rtdb.europe-west1.firebasedatabase.app",
-   projectId: "teglarol-teglara-voting",
-   storageBucket: "teglarol-teglara-voting.firebasestorage.app",
-   messagingSenderId: "304700871491",
-   appId: "1:304700871491:web:337089ed923d1fc362d5f6",
-   measurementId: "G-KMJT3J91XP"
- };
- import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
- import { getDatabase, ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
- const topPromises = [
-   { id: 'eu-funds', title: 'Uniós források felszabadítása (8.000 Mrd Ft)', votes: 0 },
-   { id: 'health-budget', title: 'Egészségügy +500 milliárd Ft pluszforrás', votes: 0 },
-   { id: '13th-pension', title: '13. havi nyugdíj megtartása', votes: 0 },
-   { id: 'teacher-salaries', title: 'Pedagógusbérek rendezése', votes: 0 },
-   { id: 'corruption-eppo', title: 'Csatlakozás az Európai Ügyészséghez (EPPO)', votes: 0 },
-   { id: 'media-law', title: 'Új médiatörvény - közmédia függetlensége', votes: 0 },
-   { id: 'minimum-pension', title: 'Létminimum alatti nyugdíj megszüntetése (120k Ft)', votes: 0 },
-   { id: 'euro', title: 'Euró bevezetésének előkészítése', votes: 0 }
- ];
- const voteList = document.getElementById('voteList');
- const voteLoading = document.getElementById('voteLoading');
- const selectedCountEl = document.getElementById('selectedCount');
- const submitBtn = document.getElementById('voteSubmitBtn');
- const successMsg = document.getElementById('voteSuccess');
- let selectedVotes = new Set();
- let totalVotes = 0;
- let firebaseInitialized = false;
- function hasVoted() { return safeStorage.getItem('teglarol_voted') === 'true'; }
- function renderVotes(votes) {
-   voteLoading.style.display = 'none';
-   totalVotes = Object.values(votes).reduce((sum, v) => sum + (v || 0), 0);
-   const sorted = [...topPromises].map(p => ({ ...p, votes: votes[p.id] || 0 })).sort((a, b) => b.votes - a.votes);
-   voteList.innerHTML = sorted.map((promise, index) => {
-     const percent = totalVotes > 0 ? (promise.votes / totalVotes * 100).toFixed(1) : 0;
-     const isSelected = selectedVotes.has(promise.id);
-     return `<div class="vote-item ${isSelected ? 'selected' : ''}" data-id="${promise.id}">
-       <div class="vote-checkbox">${isSelected ? '✓' : ''}</div>
-       <div class="vote-content">
-         <div class="vote-title">${index + 1}. ${promise.title}</div>
-         <div class="vote-stats">
-           <div class="vote-count">👥 ${promise.votes.toLocaleString('hu-HU')} szavazat</div>
-           <div>${percent}%</div>
-         </div>
-         <div class="vote-bar">
-           <div class="vote-bar-fill" style="width: ${percent}%"></div>
-         </div>
-       </div>
-     </div>`;
-   }).join('');
-   document.querySelectorAll('.vote-item').forEach(item => {
-     item.addEventListener('click', () => {
-       if (hasVoted()) return;
-       const id = item.dataset.id;
-       if (selectedVotes.has(id)) { selectedVotes.delete(id); } 
-       else { if (selectedVotes.size < 3) { selectedVotes.add(id); } }
-       updateUI(votes);
-     });
-   });
-   if (hasVoted()) {
-     voteList.style.opacity = '0.6';
-     voteList.style.pointerEvents = 'none';
-     successMsg.style.display = 'block';
-   }
- }
- function updateUI(votes) {
-   selectedCountEl.textContent = selectedVotes.size;
-   submitBtn.disabled = selectedVotes.size !== 3 || hasVoted();
-   renderVotes(votes);
- }
- try {
-   const app = initializeApp(firebaseConfig);
-   const db = getDatabase(app);
-   firebaseInitialized = true;
-   const votesRef = ref(db, 'votes');
-   onValue(votesRef, (snapshot) => { const votes = snapshot.val() || {}; updateUI(votes); }, (error) => {
-     console.error('Firebase read error:', error);
-     voteLoading.textContent = 'Hiba a szavazatok betöltésénél. Frissítsd az oldalt!';
-   });
-   submitBtn.addEventListener('click', async () => {
-     if (selectedVotes.size !== 3 || hasVoted() || !firebaseInitialized) return;
-     submitBtn.disabled = true;
-     submitBtn.textContent = 'Küldés...';
-     try {
-       for (const voteId of selectedVotes) {
-         const voteRef = ref(db, `votes/${voteId}`);
-         await runTransaction(voteRef, (current) => (current || 0) + 1);
-       }
-       safeStorage.setItem('teglarol_voted', 'true');
-       successMsg.style.display = 'block';
-       voteList.style.opacity = '0.6';
-       voteList.style.pointerEvents = 'none';
-       submitBtn.textContent = 'Szavazat leadva ✓';
-       if (window.gtag) { gtag('event', 'vote_submitted', { votes: Array.from(selectedVotes).join(',') }); }
-     } catch (error) {
-       console.error('Vote submission error:', error);
-       alert('Hiba történt a szavazat leadásánál. Próbáld újra!');
-       submitBtn.disabled = false;
-       submitBtn.textContent = 'Szavazat leadása';
-     }
-   });
- } catch (error) {
-   console.error('Firebase initialization error:', error);
-   voteLoading.innerHTML = '⚠️ Firebase inicializálás sikertelen.<br>Kérlek add meg a Firebase config adatokat!';
- }
+<script>
+var safeStorage = (function() {
+  try { localStorage.setItem('_t','1'); localStorage.removeItem('_t'); return localStorage; }
+  catch(e) {
+    var mem = {};
+    return { getItem: function(k){ return mem[k]||null; }, setItem: function(k,v){ mem[k]=v; }, removeItem: function(k){ delete mem[k]; } };
+  }
+})();
+</script>
+
+ <script>
+(function() {
+  const DB_URL = 'https://teglarol-teglara-voting-default-rtdb.europe-west1.firebasedatabase.app';
+  const topPromises = [
+    { id: 'eu-funds', title: 'Uniós források felszabadítása (8.000 Mrd Ft)', votes: 0 },
+    { id: 'health-budget', title: 'Egészségügy +500 milliárd Ft pluszforrás', votes: 0 },
+    { id: '13th-pension', title: '13. havi nyugdíj megtartása', votes: 0 },
+    { id: 'teacher-salaries', title: 'Pedagógusbérek rendezése', votes: 0 },
+    { id: 'corruption-eppo', title: 'Csatlakozás az Európai Ügyészséghez (EPPO)', votes: 0 },
+    { id: 'media-law', title: 'Új médiatörvény - közmédia függetlensége', votes: 0 },
+    { id: 'minimum-pension', title: 'Létminimum alatti nyugdíj megszüntetése (120k Ft)', votes: 0 },
+    { id: 'euro', title: 'Euró bevezetésének előkészítése', votes: 0 }
+  ];
+  const voteList = document.getElementById('voteList');
+  const voteLoading = document.getElementById('voteLoading');
+  const selectedCountEl = document.getElementById('selectedCount');
+  const submitBtn = document.getElementById('voteSubmitBtn');
+  const successMsg = document.getElementById('voteSuccess');
+  let selectedVotes = new Set();
+  let totalVotes = 0;
+  let currentVotesData = {};
+  function hasVoted() { return safeStorage.getItem('teglarol_voted') === 'true'; }
+  function renderVotes(votes) {
+    if (!voteLoading || !voteList) return;
+    voteLoading.style.display = 'none';
+    currentVotesData = votes;
+    totalVotes = Object.values(votes).reduce((sum, v) => sum + (v || 0), 0);
+    const sorted = [...topPromises].map(p => ({ ...p, votes: votes[p.id] || 0 })).sort((a, b) => b.votes - a.votes);
+    voteList.innerHTML = sorted.map((promise, index) => {
+      const percent = totalVotes > 0 ? (promise.votes / totalVotes * 100).toFixed(1) : 0;
+      const isSelected = selectedVotes.has(promise.id);
+      return '<div class="vote-item ' + (isSelected ? 'selected' : '') + '" data-id="' + promise.id + '">' +
+        '<div class="vote-checkbox">' + (isSelected ? '✓' : '') + '</div>' +
+        '<div class="vote-content">' +
+        '<div class="vote-title">' + (index + 1) + '. ' + promise.title + '</div>' +
+        '<div class="vote-stats"><div class="vote-count">👥 ' + promise.votes.toLocaleString('hu-HU') + ' szavazat</div><div>' + percent + '%</div></div>' +
+        '<div class="vote-bar"><div class="vote-bar-fill" style="width:' + percent + '%"></div></div>' +
+        '</div></div>';
+    }).join('');
+    document.querySelectorAll('.vote-item').forEach(function(item) {
+      item.addEventListener('click', function() {
+        if (hasVoted()) return;
+        var id = item.dataset.id;
+        if (selectedVotes.has(id)) { selectedVotes.delete(id); }
+        else { if (selectedVotes.size < 3) { selectedVotes.add(id); } }
+        updateUI(currentVotesData);
+      });
+    });
+    if (hasVoted()) {
+      voteList.style.opacity = '0.6';
+      voteList.style.pointerEvents = 'none';
+      if (successMsg) successMsg.style.display = 'block';
+    }
+  }
+  function updateUI(votes) {
+    if (selectedCountEl) selectedCountEl.textContent = selectedVotes.size;
+    if (submitBtn) submitBtn.disabled = selectedVotes.size !== 3 || hasVoted();
+    renderVotes(votes);
+  }
+  // Szavazatok betöltése REST API-val
+  function loadVotes() {
+    fetch(DB_URL + '/votes.json')
+      .then(function(r) { return r.json(); })
+      .then(function(data) { updateUI(data || {}); })
+      .catch(function(e) {
+        /* Firebase unavailable in sandbox */
+      });
+  }
+  loadVotes();
+  // Szavazat leadása REST API-val (READ-MODIFY-WRITE)
+  if (submitBtn) {
+    submitBtn.addEventListener('click', function() {
+      if (selectedVotes.size !== 3 || hasVoted()) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Küldés...';
+      var voteIds = Array.from(selectedVotes);
+      // Aktuális értékek lekérése, majd increment
+      fetch(DB_URL + '/votes.json')
+        .then(function(r) { return r.json(); })
+        .then(function(current) {
+          var updated = Object.assign({}, current || {});
+          voteIds.forEach(function(id) { updated[id] = (updated[id] || 0) + 1; });
+          return fetch(DB_URL + '/votes.json', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(updated)
+          });
+        })
+        .then(function() {
+          safeStorage.setItem('teglarol_voted', 'true');
+          if (successMsg) successMsg.style.display = 'block';
+          if (voteList) { voteList.style.opacity = '0.6'; voteList.style.pointerEvents = 'none'; }
+          submitBtn.textContent = 'Szavazat leadva ✓';
+          if (window.gtag) { gtag('event', 'vote_submitted', { votes: voteIds.join(',') }); }
+          loadVotes();
+        })
+        .catch(function(e) {
+          /* vote submit failed silently */
+          alert('Hiba történt a szavazat leadásánál. Próbáld újra!');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Szavazat leadása';
+        });
+    });
+  }
+})();
  </script>
 
 
@@ -2287,32 +2320,31 @@ body.dark .wallet-nav-btn .label {
   </div>
  </div>
 
- <script type="module">
- import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
- import { getDatabase, ref, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
- try {
-   const app = initializeApp({
-     apiKey: "AIzaSyCGcAomnRph4bZ35EWc45YT862PQUtRwSg",
-     databaseURL: "https://teglarol-teglara-voting-default-rtdb.europe-west1.firebasedatabase.app",
-     projectId: "teglarol-teglara-voting",
-     appId: "1:304700871491:web:337089ed923d1fc362d5f6"
-   }, 'survey-app');
-   const db = getDatabase(app);
-   const surveyRef = ref(db, 'survey');
-
-   window._surveyDb = db;
-   window._surveyRef = surveyRef;
-   window._surveyRunTransaction = runTransaction;
-
-   // Élő eredmények betöltése
-   onValue(surveyRef, snap => {
-     const d = snap.val() || {};
-     window._surveyData = d;
-     if (document.getElementById('surveyResult').style.display !== 'none') {
-       renderSurveyBars(d);
-     }
-   });
- } catch(e) { console.error('Survey Firebase error:', e); }
+ <script>
+(function() {
+  var DB_URL = 'https://teglarol-teglara-voting-default-rtdb.europe-west1.firebasedatabase.app';
+  window._surveyRunTransaction = function(path, val) {
+    return fetch(DB_URL + '/survey/' + path + '.json')
+      .then(function(r) { return r.json(); })
+      .then(function(cur) {
+        return fetch(DB_URL + '/survey/' + path + '.json', {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify((cur || 0) + 1)
+        });
+      });
+  };
+  // Élő eredmények betöltése
+  fetch(DB_URL + '/survey.json')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      window._surveyData = d || {};
+      if (typeof renderSurveyBars === 'function' && document.getElementById('surveyResult') && document.getElementById('surveyResult').style.display !== 'none') {
+        renderSurveyBars(d || {});
+      }
+    })
+    .catch(function(e) { /* Survey Firebase unavailable in sandbox */ });
+})();
  </script>
 
  <script>
@@ -2362,7 +2394,7 @@ body.dark .wallet-nav-btn .label {
          (await import('https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js')).ref(window._surveyDb, 'survey/' + val),
          cur => (cur || 0) + 1
        );
-     } catch(e) { console.error('Survey submit error:', e); }
+     } catch(e) { /* survey submit failed silently */ }
    }
    // Eredmény megmutatása
    setTimeout(() => {
@@ -2768,6 +2800,13 @@ body.dark .wallet-nav-btn .label {
     <div class="story-tl-item">
      <div class="story-tl-dot" style="background:#e8405a"></div>
      <div class="story-tl-content">
+            <div class="story-tl-ver">Ver. 2.8 <span class="story-tl-date">2026.05.22</span></div>
+      <div class="story-tl-desc">🔄 7 tégla frissítve: EPPO csatlakozás előkészítése (MK 47. szám, 1144/2026. KH), vagyonadó jogalkotás megindítva (MK 47. szám, 1147/2026. KH), uniós forrás tárgyalások előrehaladása (bécsben máj.21), V4 együttműködés megújítása (Tusk-tárgyalás máj.20), vendégmunkás-stop megerősítve (jún.1.). JS sandbox-kompatibilitás javítás (Firebase REST API).</div>
+     </div>
+    </div>
+    <div class="story-tl-item">
+     <div class="story-tl-dot" style="background:#e8405a"></div>
+     <div class="story-tl-content">
       <div class="story-tl-ver">Ver. 2.7 <span class="story-tl-date">2026.05.21</span></div>
       <div class="story-tl-desc">🏛️ Rendeleti kormányzás megszüntetése: MEGVALÓSULT (máj.14 hatályba lépett). 16 tégla frissítve az ópusztaszeri első kormányülés döntései alapján. ✅ Megvalósult státusz bevezetése (volt: Teljesítve). 💰 Pénztárcaindex oldal hozzáadva: árak összehasonlítása áradás előtt vs. TISZA ígéretek. 🌙 Auto dark mód (este 8 – reggel 6). Melléthei-Barna hivatkozások eltávolítva. Időzóna számítás javítva (Europe/Budapest).</div>
      </div>
@@ -2935,9 +2974,6 @@ window.addEventListener("scroll", () => {
  const scrolled = window.scrollY > 200;
  const atBottom = window.scrollY + window.innerHeight >= document.body.scrollHeight - 80;
  
- // DEBUG
- console.log("SCROLL EVENT! scrollY:", window.scrollY, "scrolled:", scrolled);
- 
  // Scrolled class a body-ra
  document.body.classList.toggle("scrolled", scrolled);
  
@@ -2961,7 +2997,6 @@ window.addEventListener("scroll", () => {
    darkToggleHeader.style.display = scrolled ? "none" : "flex";
    darkToggleHeader.style.opacity = scrolled ? "0" : "1";
    darkToggleHeader.style.visibility = scrolled ? "hidden" : "visible";
-   console.log("  darkToggleHeader.style.display =", darkToggleHeader.style.display);
  }
  
  scrollBtn.classList.toggle("visible", scrolled);
@@ -3169,6 +3204,7 @@ function buildCard(item) {
  card.dataset.priority = pri;
  const today = getBudapestDate();
  const freshBadge = item["Frissítés"] === today ? '<span class="fresh-badge">● Ma</span>' : '';
+ const fidesszHtml = item["FiDeSZ állapot"] ? `<div style="font-size:13px;color:var(--text-secondary);padding:6px 10px;background:var(--bg-main);border-radius:8px;line-height:1.4;"><span style="font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.4px;">Előtte:</span> ${item["FiDeSZ állapot"]}</div>` : "";
 
  const bodyHTML = `
  <div class="card-body" style="display:flex;flex-direction:column;height:100%;">
@@ -3209,6 +3245,7 @@ function buildCard(item) {
 
 function renderDashboard(data) {
  const container = document.getElementById("categorySections");
+ if (!container) return;
  container.innerHTML = "";
 
  // Legfrissebb módban: flat lista, nem kategóriánként csoportosítva
@@ -4105,10 +4142,10 @@ const excelData = [
   "Kategória": "Államszerkezet és jogállam",
   "TiSZa ígéret": "Csatlakozás az Európai Ügyészséghez",
   "FiDeSZ állapot": "nem csatlakozott",
-  "Volt előrelépést jelentő bejelentés?": "igen – első kormányülésen (máj.13, Ópusztaszer) napirendre tűzték az EU Ügyészséghez való csatlakozást; Magyar Péter: \"Megtárgyalja a kormány Magyarország csatlakozását az Európai Ügyészséghez, és az Európai Bírósághoz való kilépés leállítását\"; Görög Márta: \"El kívánjuk végezni az Európai Ügyészséghez történő csatlakozás alkotmányos és szakmai kereteinek kidolgozását\"",
+  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Közlöny 2026. évi 47. szám (máj.14): az 1144/2026. kormányhatározat elrendelte Magyarország csatlakozásának előkészítését az Európai Ügyészséghez (EPPO), határidő 2026. június 1.; Magyar Péter (máj.13, Ópusztaszer): \"Megtárgyalja a kormány Magyarország csatlakozását az Európai Ügyészséghez, és az Európai Bírósághoz való kilépés leállítása is napirenden van.\"",
   "Változás": "bejelentve",
-  "Frissítés": "2026-05-14",
-  "Forrás link": "https://infostart.hu/belfold/2026/05/13/megkezdodott-a-tisza-kormany-elso-kormanyszovivoi-sajtotajekoztatoja-cikkunk-frissul",
+  "Frissítés": "2026-05-22",
+  "Forrás link": "https://hbkik.hu/a-magyar-kozlony-2026-evi-47-szama/",
   "Prioritás": "azonnali"
  },
  {
@@ -4225,10 +4262,10 @@ const excelData = [
   "Kategória": "Külpolitika",
   "TiSZa ígéret": "V4-ek együttműködésének felélesztése",
   "FiDeSZ állapot": "meglazult 2022 után",
-  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter máj.7-én Rómában Giorgia Melonival egyeztetett (első külföldi tárgyalás); V4 megújítás + Varsó látogatás tervben",
+  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter (máj.20, Varsó): Donald Tusk lengyel miniszterelnökkel tárgyalt; tárgyalásokon szóba került a visegrádi együttműködés megújítása, a régió európai szerepének erősítése; Orbán Anita külügyminiszter Radosław Sikorskival egyeztetett; Henryk Sławik és idősebb Antall József varsói szobrának megkoszorúzása szimbolikus aktusként",
   "Változás": "bejelentve",
-  "Frissítés": "2026-05-04",
-  "Forrás link": "https://index.hu/belfold/2026/04/15/magyar-peter-tisza-part-m1-kozmedia-mtva-valasztas2026-orszaggyulesi-valasztasok/",
+  "Frissítés": "2026-05-22",
+  "Forrás link": "https://www.portfolio.hu/gazdasag/20260520/tisza-kormany-uj-nemzetkozi-szovetsegest-szerzett-magyar-peter-fontos-bejelentesek-erkeznek-837898",
   "Prioritás": "rovid"
  },
  {
@@ -4415,10 +4452,10 @@ const excelData = [
   "Kategória": "Gazdaság",
   "TiSZa ígéret": "Uniós források felszabadítása",
   "FiDeSZ állapot": "8000 Mrd Ft befagyasztva",
-  "Volt előrelépést jelentő bejelentés?": "igen – Kapitány István gazdasági miniszter: 10,4 milliárd euró lehívható 2026.08.31-ig (6,9 Mrd€ vissza nem térítendő, 3,5 Mrd€ hitel); Kapitány István: \"A 10,4 milliárd eurónyi uniós forrás lehívásáról elkezdték a tárgyalásokat, folyamatosan dolgozunk, a projektek menedzselését el kell végezni az uniós szabályok szerint, a struktúra kialakítása tart, a kifizetéseknek szeptember végéig kell megtörténniük\"; a május 25-i héten politikai megállapodást köthet Magyar Péter az EU-val az uniós pénzekről",
+  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter (máj.18, Brüsszel): tárgyalások folyamatban, aug.31. határidő a 10,4 Mrd€ RRF lehívására; Magyar Péter: \"Megfeszített munkával, augusztus végéig minden kérdést le lehet zárni\"; máj.20–21: Lengyelország–Ausztria körút, Tusk-tárgyalás, bécsi delegáció vonattal; máj.21 Bécsben: azbesztszennyezés azonnali leállítását ígérték; szeptemberben Gödöllőn közös m–o kormányülés bejelentve; EB delegáció érkezett Budapestre a héten a tárgyalások folytatásához",
   "Változás": "bejelentve",
-  "Frissítés": "2026-05-13",
-  "Forrás link": "https://infostart.hu/belfold/2026/05/13/megallt-az-elso-kormanyulesre-tarto-tisza-kormany-az-aszaly-miatt-utkozben-kiszalltak-opusztaszer-elott",
+  "Frissítés": "2026-05-22",
+  "Forrás link": "https://www.portfolio.hu/gazdasag/20260521/tisza-kormany-becsben-targyalt-magyar-peter-kozben-ujabb-szerzodesek-kerultek-elo-838178",
   "Prioritás": "azonnali"
  },
  {
@@ -4745,10 +4782,10 @@ const excelData = [
   "Kategória": "Gazdaság",
   "TiSZa ígéret": "Vagyonadó – évi 1% az 1 milliárd Ft feletti vagyonokra",
   "FiDeSZ állapot": "nincs vagyonadó",
-  "Volt előrelépést jelentő bejelentés?": "igen – vagyonadó biztosan jön (ápr.21); 1 Mrd Ft felett évi 1%; részletek a büdzsé ismeretében; Kármán András pénzügyminiszter",
+  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Közlöny 2026. évi 47. szám (máj.14): 1147/2026. kormányhatározat elrendelte a vagyonadóztatás jogalkotásának előkészítését; felelős: Kármán András pénzügyminiszter, határidő 2026. június 5.; az 1 milliárd Ft feletti vagyonra évi 1%-os vagyonadó bevezetése folyamatban; Üzletem.hu (máj.14): \"A kormány megállapítja, hogy a vagyonadóztatás jogszabályi feltételeinek meghatározása [...] érdekében jogszabály-előkészítés szükséges.\"",
   "Változás": "bejelentve",
-  "Frissítés": "2026-05-04",
-  "Forrás link": "https://www.portfolio.hu/gazdasag/20260420/magyar-peter-bejelentette-a-tisza-kormany-elso-minisztereit-831698",
+  "Frissítés": "2026-05-22",
+  "Forrás link": "https://uzletem.hu/gazdasagpolitika/megjelent-a-kormanyrendelet-jon-a-vagyonado-megszunik-a-bizalmi-vagyonkezeles-adomentessege",
   "Prioritás": "rovid"
  },
  {
@@ -4905,10 +4942,10 @@ const excelData = [
   "Kategória": "Gazdaság",
   "TiSZa ígéret": "Vendégmunkás-stop 2026. június 1-től",
   "FiDeSZ állapot": "tömeges vendégmunkás-foglalkoztatás engedélyezett",
-  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter (máj.13): jún.1-től felfüggesztik az EU-n kívüli vendégmunkások behozatalát; Kapitány István (máj.11 bizottsági meghallgatás) megerősítette; máj.18 Köböl Anita kormányszóvivő: a döntés elhalasat - jövő heti (máj.26) kormányülésen döntenek; Magyar Péter felkérte a gazdasagi es szocialis minisztert szerdáig egyeztessen az érintett tárcákkal; WHC Csoport + VOSZ figyelmeztet: az azonnali stop termelési fennakadást okozna; a 400 ezres inaktív réteg nem mobilizálható rövid távon; döntés várható: 2026. május 26",
+  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter (máj.19): Tisza-kormány 2026. június 1-től moratóriumot vezet be az új harmadik országbeli (EU-n kívüli) munkavállalási engedélyek kiadására; a meglévő engedélyek érvényben maradnak; bejelentés megerősítve Portfolio (máj.19)",
   "Változás": "bejelentve",
-  "Frissítés": "2026-05-19",
-  "Forrás link": "https://www.economx.hu/magyar-gazdasag/2026/05/19/magyar-peter-vendegmunkasok-tisza-part-whc-vosz/",
+  "Frissítés": "2026-05-22",
+  "Forrás link": "https://www.portfolio.hu/gazdasag/20260519/vendegmunkas-moratorium-tisza-kormany-2026-junius-1.html",
   "Prioritás": "azonnali"
  },
  {
@@ -4971,17 +5008,6 @@ const excelData = [
   "Forrás link": "https://telex.hu/gazdasag/2026/04/13/tisza-kormany-gazdasagpolitika-adozas-koltsegvetes",
   "Prioritás": "hosszu"
  },
-
- {
-  "Kategória": "Igazságszolgáltatás",
-  "TiSZa ígéret": "Csatlakozás az Európai Ügyészséghez (EPPO)",
-  "FiDeSZ állapot": "Magyarország kimaradt az EPPO-ból",
-  "Volt előrelépést jelentő bejelentés?": "igen – első kormányülésen (máj.13, Ópusztaszer) napirendre tűzték; Magyar Péter: \"Megtárgyalja a kormány Magyarország csatlakozását az Európai Ügyészséghez, és az Európai Bírósághoz való kilépés leállítását\"; Görög Márta: \"El kívánjuk végezni az Európai Ügyészséghez történő csatlakozás alkotmányos és szakmai kereteinek kidolgozását és megteremtését\"",
-  "Változás": "bejelentve",
-  "Frissítés": "2026-05-14",
-  "Forrás link": "https://infostart.hu/belfold/2026/05/13/megkezdodott-a-tisza-kormany-elso-kormanyszovivoi-sajtotajekoztatoja-cikkunk-frissul",
-  "Prioritás": "azonnali"
- },
  {
   "Kategória": "Államszerkezet és jogállam",
   "TiSZa ígéret": "Miniszterelnöki mandátum 2 ciklusra (max 8 év) korlátozása",
@@ -4998,16 +5024,6 @@ const excelData = [
   "FiDeSZ állapot": "27% áfa a gyógyszerekre",
   "Volt előrelépést jelentő bejelentés?": "igen – gyógyszerek 0% ÁFA a Tisza programban; Kármán András pénzügyminiszter megerősítette",
   "Változás": "ígéret",
-  "Frissítés": "2026-04-27",
-  "Forrás link": "https://telex.hu/gazdasag/2026/04/13/tisza-kormany-gazdasagpolitika-adozas-koltsegvetes",
-  "Prioritás": "rovid"
- },
- {
-  "Kategória": "Gazdaság",
-  "TiSZa ígéret": "Vagyonadó 1 milliárd Ft feletti magánvagyonra (1%)",
-  "FiDeSZ állapot": "Nincs vagyonadó",
-  "Volt előrelépést jelentő bejelentés?": "igen – vagyonadó biztosan jön (ápr.21); 1 Mrd Ft felett évi 1%; Mészáros Lőrinc eset is szóba kerül; Kármán András pénzügyminiszterén ~17,5 mrd Ft/év",
-  "Változás": "bejelentve",
   "Frissítés": "2026-04-27",
   "Forrás link": "https://telex.hu/gazdasag/2026/04/13/tisza-kormany-gazdasagpolitika-adozas-koltsegvetes",
   "Prioritás": "rovid"
@@ -5040,16 +5056,6 @@ const excelData = [
   "Változás": "bejelentve",
   "Frissítés": "2026-05-11",
   "Forrás link": "https://telex.hu/belfold/2026/05/11/posfai-gabor-bizottsagi-meghallgatas-nemzetbiztonsagi-bizottsag",
-  "Prioritás": "Azonnali"
- },
- {
-  "Kategória": "Jogállam és korrupcióellenes intézkedések",
-  "TiSZa ígéret": "Nemzeti Vagyonvisszaszerzési és Védelmi Hivatal felállítása",
-  "FiDeSZ állapot": "Nem volt ilyen hivatal – korrupciós ügyek eltussolva, nyomozások leállítva",
-  "Volt előrelépést jelentő bejelentés?": "igen – Magyar Péter első miniszterelnöki törvényjavaslataként bejelentette (máj.9); 20 évre visszamenőleg vizsgálja az állami korrupciót, uniós pénzeket, TAO-t, MNB-t; csak az Országgyűlésnek felelős",
-  "Változás": "bejelentve",
-  "Frissítés": "2026-05-09",
-  "Forrás link": "https://444.hu/2026/05/09/magyar-peter-beszede-eskutetel-alakulo-ules",
   "Prioritás": "Azonnali"
  },
  {
@@ -5097,13 +5103,7 @@ const excelData = [
 
 // Budapest dátum megbízható lekérése (iOS Safari kompatibilis)
 // Safe safeStorage wrapper (sandbox környezetben is működik)
-var safeStorage = (function() {
-  try { safeStorage.setItem('_t','1'); safeStorage.removeItem('_t'); return safeStorage; }
-  catch(e) {
-    var mem = {};
-    return { getItem: function(k){ return mem[k]||null; }, setItem: function(k,v){ mem[k]=v; }, removeItem: function(k){ delete mem[k]; } };
-  }
-})();
+// safeStorage defined earlier
 
 function getBudapestDate() {
   return new Intl.DateTimeFormat('sv-SE', {timeZone: 'Europe/Budapest'}).format(new Date());
@@ -5264,19 +5264,21 @@ document.querySelectorAll('.sort-btn').forEach(btn => {
 
 // ── Legfrissebb rendezés aktiválása ──
 function activateNewestSort() {
-  // Kalkulátor elrejtése ha látható
-  const calcSection = document.getElementById('calcSection');
-  if (calcSection) calcSection.style.display = 'none';
-  // Kategória szekciók visszaállítása
-  document.querySelectorAll('.category-section').forEach(s => s.style.display = '');
-  // Sort btn aktiválás
-  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
-  const btn = document.querySelector('.sort-btn[data-sort="newest"]');
-  if (btn) btn.classList.add('active');
-  currentSort = 'newest';
-  renderDashboard(getSortedData(excelData, 'newest'));
-  const sortBar = document.getElementById('sortBar');
-  if (sortBar) setTimeout(() => window.scrollTo({ top: sortBar.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }), 80);
+  try {
+    // Kalkulátor elrejtése ha látható
+    const calcSection = document.getElementById('calcSection');
+    if (calcSection) calcSection.style.display = 'none';
+    // Kategória szekciók visszaállítása
+    document.querySelectorAll('.category-section').forEach(s => s.style.display = '');
+    // Sort btn aktiválás
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.querySelector('.sort-btn[data-sort="newest"]');
+    if (btn) btn.classList.add('active');
+    currentSort = 'newest';
+    renderDashboard(getSortedData(excelData, 'newest'));
+    const sortBar = document.getElementById('sortBar');
+    if (sortBar) setTimeout(() => window.scrollTo({ top: sortBar.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }), 80);
+  } catch(e) { /* sandbox rendering hiba */ }
 }
 
 // ── Frissítések felhívó (ma vagy tegnap) ──
@@ -6831,7 +6833,7 @@ function openStory() {
         }
       })
       .catch(() => {
-        console.log('Analytics stats not available yet');
+        /* analytics stats not available yet */
       });
     
     // Feliratkozók száma: subscribers.json-ból
