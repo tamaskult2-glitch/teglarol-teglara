@@ -167,7 +167,7 @@
         <button data-act="export" title="Biztonsági mentés fájlba">⬇ Export</button>
         <button data-act="import" title="Betöltés fájlból">⬆ Import</button>
         <input type="file" id="importFile" accept="application/json" hidden>
-        <button data-act="print" title="Nyomtatás">🖨</button>
+        <button data-act="pdf" title="PDF az aktuális szűrés szerint">📄 PDF</button>
       </div>
       <div class="filters">
         <label class="flt"><span>🎁 Ki kapja</span><select id="filterPerson"><option value="">Mindenki</option></select></label>
@@ -271,6 +271,19 @@
       <button class="primary" type="submit">Mentés</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="pdfDlg">
+  <div class="dlg">
+    <h3>📄 PDF elkészült</h3>
+    <p class="hint" id="pdfInfo" style="font-size:.85rem;margin-top:0"></p>
+    <div class="actions" style="flex-wrap:wrap">
+      <button type="button" data-close>Bezár</button>
+      <button type="button" data-act="pdfOpen">👁 Megnyitás</button>
+      <button type="button" data-act="pdfDownload">⬇ Letöltés</button>
+      <button type="button" class="primary" data-act="pdfShare" id="pdfShare">📤 Megosztás / mentés</button>
+    </div>
+  </div>
 </dialog>
 
 <div id="toast"></div>
@@ -500,7 +513,7 @@
     return {planned, committed:done.reduce((a,g)=>a+(+g.price||0),0), done:done.length, count:gs.length, budget:+p.budget||0};
   }
 
-  function renderGivers(){
+  function giverRows(){
     const m=new Map();
     vis().forEach(p=>p.gifts.forEach(g=>{
       const n=giverOf(g)||'', k=n.toLowerCase()||NONE;
@@ -509,7 +522,10 @@
       r.count++; r.planned+=pr; r.to.add(p.name);
       if(COMMITTED.has(g.status)){ r.done++; r.committed+=pr; }
     }));
-    const rows=[...m.values()].sort((a,b)=>b.planned-a.planned);
+    return [...m.values()].sort((a,b)=>b.planned-a.planned);
+  }
+  function renderGivers(){
+    const rows=giverRows();
     const tot=rows.reduce((a,r)=>a+r.planned,0);
     if(!rows.length){ $('#giverTable').innerHTML='<tbody><tr><td class="empty">Még nincs ajándék.</td></tr></tbody>'; return; }
     $('#giverTable').innerHTML=`
@@ -739,7 +755,10 @@
         const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
         a.download=`karacsonyi-ajandekok-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); break; }
       case 'import': $('#importFile').click(); break;
-      case 'print': window.print(); break;
+      case 'pdf': makePdf(b); break;
+      case 'pdfShare': pdfAction('share'); break;
+      case 'pdfDownload': pdfAction('download'); break;
+      case 'pdfOpen': pdfAction('open'); break;
       case 'migrate': {
         if(!migrateSrc) break;
         if(persons.length&&!confirm('A titkosított listában már vannak adatok – felülírod a régivel?')) break;
@@ -757,6 +776,193 @@
         break; }
     }
   });
+
+  // ===================== PDF export (mobilra optimalizált, aktuális szűrők szerint) =====================
+  // Saját, függőség nélküli PDF-író: az oldalakat vásznon rajzolja (ékezetek, emojik hibátlanok),
+  // JPEG-ként ágyazza be, a webshop-linkek kattintható PDF-hivatkozások maradnak.
+  const PX=1080, PH=1920, MG=60, PT=0.25;                 // 270×480 pt ≈ telefonképernyő arány
+  const STC={otlet:['#eee8de','#5b544a'],megrendelve:['#fbecd6','#8a5a12'],megveve:['#dcefe4','#2f6b4f'],becsomagolva:['#e1e8f7','#2c4a86'],atadva:['#ece1f3','#5e3780']};
+  const FF='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+
+  function loadImg(src){
+    return new Promise(res=>{
+      if(!src) return res(null);
+      const im=new Image();
+      if(!src.startsWith('data:')) im.crossOrigin='anonymous';
+      const t=setTimeout(()=>res(null),6000);
+      im.onload=()=>{ clearTimeout(t);
+        try{ const c=document.createElement('canvas'); c.width=c.height=1; const x=c.getContext('2d'); x.drawImage(im,0,0,1,1); x.getImageData(0,0,1,1); res(im); }
+        catch(_){ res(null); } };          // CORS-tiltott kép → helyőrző (különben az egész PDF elszállna)
+      im.onerror=()=>{ clearTimeout(t); res(null); };
+      im.src=src;
+    });
+  }
+  function filterText(){
+    const parts=[];
+    const pp=fPerson.value&&findP(fPerson.value); if(pp) parts.push('Kapja: '+pp.name);
+    if(fStatus.value) parts.push('Állapot: '+STATUSES.find(s=>s.id===fStatus.value).label);
+    if(fGiver.value) parts.push('Adja: '+(fGiver.value===NONE?'(nincs megadva)':fGiver.value));
+    return parts.length?parts.join(' · '):'Teljes lista';
+  }
+
+  async function buildPages(){
+    const V=vis(), sf=fStatus.value;
+    const giftsOf=p=>p.gifts.filter(g=>(!sf||g.status===sf)&&giverMatch(g));
+    const imgs=new Map();
+    await Promise.all(V.flatMap(p=>giftsOf(p)).map(async g=>{ const s=safeUrl(g.image); if(s) imgs.set(g.id,await loadImg(s)); }));
+
+    const pages=[]; let cv,c,y,links;
+    const font=(w,sz)=>{ c.font=`${w} ${sz}px ${FF}`; };
+    const rr=(x,yy,w,h,r)=>{ c.beginPath(); c.moveTo(x+r,yy); c.arcTo(x+w,yy,x+w,yy+h,r); c.arcTo(x+w,yy+h,x,yy+h,r); c.arcTo(x,yy+h,x,yy,r); c.arcTo(x,yy,x+w,yy,r); c.closePath(); };
+    const wrap=(t,maxW,maxLines=99)=>{ const out=[]; String(t||'').split('\n').forEach(par=>{ let line=''; par.split(/\s+/).forEach(w=>{ const tr=line?line+' '+w:w; if(c.measureText(tr).width>maxW&&line){ out.push(line); line=w; } else line=tr; }); out.push(line); });
+      if(out.length>maxLines){ out.length=maxLines; out[maxLines-1]=out[maxLines-1].replace(/\s*\S*$/,'')+' …'; } return out; };
+    function newPage(){ cv=document.createElement('canvas'); cv.width=PX; cv.height=PH; c=cv.getContext('2d');
+      c.fillStyle='#fffdf8'; c.fillRect(0,0,PX,PH); c.textBaseline='top'; y=MG; links=[]; pages.push({cv,links}); }
+    const ensure=h=>{ if(y+h>PH-MG-50) newPage(); };
+    const W=PX-2*MG;
+
+    newPage();
+    // Fejléc
+    c.fillStyle='#203c37'; rr(MG,y,W,190,24); c.fill();
+    c.fillStyle='#c9972b'; c.fillRect(MG+24,y+150,W-48,3);
+    c.fillStyle='#fff'; font(700,54); c.fillText('🎄 Karácsonyi ajándékok',MG+32,y+30);
+    c.fillStyle='#efe3c8'; font(500,30); c.fillText(new Date().toLocaleDateString('hu-HU',{year:'numeric',month:'long',day:'numeric'}),MG+34,y+102);
+    y+=210;
+    c.fillStyle='#6b726e'; font(600,28); wrap('🔎 '+filterText(),W,2).forEach(l=>{ c.fillText(l,MG,y); y+=38; }); y+=14;
+
+    // Összesítő csempék
+    let planned=0,committed=0,budget=0,count=0,done=0;
+    V.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done;});
+    const tiles=[['Ajándék',`${done} / ${count} kész`],['Tervezett',fmt(planned)],['Elköltve',fmt(committed)],['Keret',budget?fmt(budget):'—']];
+    const tw=(W-20)/2;
+    tiles.forEach(([k,v],i)=>{ const x=MG+(i%2)*(tw+20), yy=y+Math.floor(i/2)*130;
+      c.fillStyle='#fff'; rr(x,yy,tw,112,18); c.fill(); c.strokeStyle='#e4ded4'; c.lineWidth=2; c.stroke();
+      c.fillStyle='#1f2421'; font(700,40); c.fillText(v,x+24,yy+18); c.fillStyle='#6b726e'; font(500,26); c.fillText(k,x+24,yy+70); });
+    y+=270;
+
+    // Táblázat-rajzoló
+    function table(title, cols, rows, foot){
+      ensure(70+56*Math.min(rows.length,3));
+      c.fillStyle='#1f2421'; font(700,36); c.fillText(title,MG,y); y+=56;
+      const head=()=>{ c.fillStyle='#efe9df'; rr(MG,y,W,50,10); c.fill(); c.fillStyle='#6b726e'; font(700,24);
+        let x=MG; cols.forEach(cl=>{ c.textAlign=cl.r?'right':'left'; c.fillText(cl.h.toUpperCase(), cl.r?x+cl.w-14:x+14, y+13); x+=cl.w; }); c.textAlign='left'; y+=54; };
+      head();
+      const line=(cells,bold,bg)=>{ if(y+56>PH-MG-50){ newPage(); head(); }
+        if(bg){ c.fillStyle=bg; c.fillRect(MG,y,W,54); }
+        let x=MG; cells.forEach((v,i)=>{ const cl=cols[i]; c.fillStyle=v&&v.c||'#1f2421'; font(bold||i===0?700:500,28);
+          let s=String(v&&v.t!==undefined?v.t:v); while(c.measureText(s).width>cl.w-22&&s.length>2) s=s.slice(0,-2)+'…';
+          c.textAlign=cl.r?'right':'left'; c.fillText(s, cl.r?x+cl.w-14:x+14, y+12); x+=cl.w; });
+        c.textAlign='left'; c.fillStyle='#e4ded4'; c.fillRect(MG,y+54,W,2); y+=56; };
+      rows.forEach(r=>line(r)); if(foot) line(foot,true,'#faf8f4'); y+=34;
+    }
+    if(V.length) table('Személyenként',
+      [{h:'Név',w:300},{h:'Kész',w:120,r:1},{h:'Tervezett',w:200,r:1},{h:'Elköltve',w:180,r:1},{h:'Maradék',w:160,r:1}],
+      V.map(p=>{ const t=totals(p), over=t.budget&&t.planned>t.budget; return [p.name,`${t.done}/${t.count}`,fmt(t.planned),fmt(t.committed),t.budget?{t:fmt(t.budget-t.planned),c:over?'#b23a3a':'#1f2421'}:'—']; }),
+      ['Összesen',`${done}/${count}`,fmt(planned),fmt(committed),budget?fmt(budget-planned):'—']);
+    const gr=giverRows(), gt=gr.reduce((a,r)=>a+r.planned,0);
+    if(gr.length) table('🎅 Ki mennyiért vásárol',
+      [{h:'Ajándékozó',w:300},{h:'Db',w:100,r:1},{h:'Tervezett',w:210,r:1},{h:'Elköltve',w:200,r:1},{h:'Arány',w:150,r:1}],
+      gr.map(r=>[r.name,r.count,fmt(r.planned),fmt(r.committed),(gt?Math.round(r.planned/gt*100):0)+'%']),
+      ['Összesen',gr.reduce((a,r)=>a+r.count,0),fmt(gt),fmt(gr.reduce((a,r)=>a+r.committed,0)),'100%']);
+
+    // Személyenkénti ajándékkártyák
+    const TH=170, TX=MG+TH+28, TW=W-TH-28;
+    V.forEach(p=>{
+      const gs=giftsOf(p); if(!gs.length&&(sf||fGiver.value)) return;
+      const t=totals(p), over=t.budget&&t.planned>t.budget;
+      ensure(90+(gs.length?TH+40:60));
+      c.fillStyle='#2f6b4f'; rr(MG,y,W,76,16); c.fill();
+      c.fillStyle='#fff'; font(700,36); c.fillText('🎁 '+p.name,MG+24,y+18);
+      font(600,26); const pill=fmt(t.planned)+(t.budget?' / '+fmt(t.budget):''); const pw=c.measureText(pill).width+32;
+      c.fillStyle=over?'#f6dede':'rgba(255,255,255,.18)'; rr(MG+W-pw-18,y+18,pw,42,21); c.fill();
+      c.fillStyle=over?'#b23a3a':'#fff'; c.fillText(pill,MG+W-pw-2,y+26);
+      y+=96;
+      if(!gs.length){ c.fillStyle='#6b726e'; font(500,28); c.fillText('Még nincs ajándék.',MG+10,y); y+=60; return; }
+      gs.forEach(g=>{
+        font(700,34); const tl=wrap(g.title,TW,3);
+        font(500,26); const nl=g.note?wrap(g.note,TW,4):[];
+        const link=safeUrl(g.link)&&!String(g.link).startsWith('data:')?g.link:'';
+        const h=Math.max(TH, tl.length*42+56+40+(link?40:0)+nl.length*34+10)+28;
+        ensure(h);
+        const y0=y;
+        // kép
+        c.save(); rr(MG,y0,TH,TH,16); c.clip(); c.fillStyle='#f1ede6'; c.fillRect(MG,y0,TH,TH);
+        const im=imgs.get(g.id);
+        if(im){ const s=Math.max(TH/im.width,TH/im.height); c.drawImage(im,MG+(TH-im.width*s)/2,y0+(TH-im.height*s)/2,im.width*s,im.height*s); }
+        else { font(400,70); c.textAlign='center'; c.fillStyle='#b5ad9f'; c.fillText('🎁',MG+TH/2,y0+TH/2-40); c.textAlign='left'; }
+        c.restore();
+        // szöveg
+        let yy=y0;
+        c.fillStyle='#1f2421'; font(700,34); tl.forEach(l=>{ c.fillText(l,TX,yy); yy+=42; }); yy+=6;
+        font(700,32); const pr=g.price!==''&&g.price!=null?fmt(g.price):'ár nincs megadva', prW=c.measureText(pr).width;
+        c.fillStyle=g.price!==''&&g.price!=null?'#1f2421':'#6b726e'; c.fillText(pr,TX,yy-2);
+        const st=STATUSES.find(s=>s.id===g.status)||STATUSES[0], [bg,fg]=STC[st.id]; font(700,24);
+        const sw=c.measureText(st.label).width+28, sx=TX+prW+20;
+        c.fillStyle=bg; rr(Math.min(sx,MG+W-sw),yy,sw,38,19); c.fill(); c.fillStyle=fg; c.fillText(st.label,Math.min(sx,MG+W-sw)+14,yy+7);
+        yy+=50;
+        c.fillStyle='#6b726e'; font(500,26); c.fillText('🎅 '+(giverOf(g)||'ajándékozó nincs megadva'),TX,yy); yy+=40;
+        if(link){ c.fillStyle='#2f6b4f'; font(600,26); const lt='🔗 '+host(link)+'  ↗'; c.fillText(lt,TX,yy);
+          links.push({x:TX-6,y:yy-6,w:c.measureText(lt).width+12,h:40,url:link}); yy+=40; }
+        c.fillStyle='#6b726e'; font(500,26); nl.forEach(l=>{ c.fillText(l,TX,yy); yy+=34; });
+        y=y0+h; c.fillStyle='#e4ded4'; c.fillRect(MG,y-16,W,2);
+      });
+      y+=20;
+    });
+    if(!V.length){ c.fillStyle='#6b726e'; font(500,30); c.fillText('Nincs megjeleníthető adat.',MG,y); }
+
+    // Lábléc oldalszámmal
+    pages.forEach((pg,i)=>{ const x=pg.cv.getContext('2d'); x.textBaseline='alphabetic'; x.font=`500 24px ${FF}`; x.fillStyle='#9a9f9c';
+      x.textAlign='center'; x.fillText(`${i+1} / ${pages.length}`,PX/2,PH-34); x.textAlign='left'; });
+    return pages;
+  }
+
+  async function pagesToPdf(pages){
+    const te2=new TextEncoder(), parts=[], offs=[]; let len=0;
+    const push=d=>{ const u=typeof d==='string'?te2.encode(d):d; parts.push(u); len+=u.length; };
+    const W=PX*PT, H=PH*PT, f=n=>+n.toFixed(2);
+    const pdfStr=s=>'('+s.replace(/[^\x20-\x7e]/g,ch=>encodeURIComponent(ch)).replace(/[\\()]/g,'\\$&')+')';
+    let n=2; const plan=pages.map(pg=>({pg,page:++n,cont:++n,img:++n,ann:pg.links.map(()=>++n)}));
+    push('%PDF-1.4\n'); push(new Uint8Array([37,226,227,207,211,10]));
+    const obj=(id,body)=>{ offs[id]=len; push(`${id} 0 obj\n`); body(); push('\nendobj\n'); };
+    obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2,()=>push(`<< /Type /Pages /Kids [${plan.map(p=>p.page+' 0 R').join(' ')}] /Count ${plan.length} >>`));
+    for(const p of plan){
+      const jpg=new Uint8Array(await (await new Promise(r=>p.pg.cv.toBlob(r,'image/jpeg',0.85))).arrayBuffer());
+      obj(p.page,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${p.img} 0 R >> >> /Contents ${p.cont} 0 R${p.ann.length?` /Annots [${p.ann.map(a=>a+' 0 R').join(' ')}]`:''} >>`));
+      const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      obj(p.cont,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+      obj(p.img,()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${PX} /Height ${PH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+      p.pg.links.forEach((l,i)=>obj(p.ann[i],()=>push(`<< /Type /Annot /Subtype /Link /Rect [${f(l.x*PT)} ${f(H-(l.y+l.h)*PT)} ${f((l.x+l.w)*PT)} ${f(H-l.y*PT)}] /Border [0 0 0] /A << /S /URI /URI ${pdfStr(l.url)} >> >>`)));
+      p.pg.cv.width=p.pg.cv.height=0;           // memória felszabadítása (mobil)
+    }
+    const xref=len;
+    push(`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(offs[i+1]).padStart(10,'0')+' 00000 n \n').join(''));
+    push(`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parts,{type:'application/pdf'});
+  }
+
+  const slug=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  let pdfFile=null, pdfUrl=null;
+  async function makePdf(btn){
+    const old=btn.textContent; btn.disabled=true; btn.textContent='⏳ PDF…';
+    try{
+      const pages=await buildPages(); const blob=await pagesToPdf(pages);
+      const pp=fPerson.value&&findP(fPerson.value);
+      const name=['karacsonyi-ajandekok',pp&&slug(pp.name),fStatus.value,fGiver.value&&fGiver.value!==NONE&&'ado-'+slug(fGiver.value),new Date().toISOString().slice(0,10)].filter(Boolean).join('-')+'.pdf';
+      if(pdfUrl) URL.revokeObjectURL(pdfUrl);
+      pdfFile=new File([blob],name,{type:'application/pdf'}); pdfUrl=URL.createObjectURL(pdfFile);
+      $('#pdfInfo').textContent=`${pages.length} oldal · ${Math.max(1,Math.round(blob.size/1024))} KB · ${filterText()}`;
+      $('#pdfShare').hidden=!(navigator.canShare&&navigator.canShare({files:[pdfFile]}));
+      $('#pdfDlg').showModal();     // a megosztás/letöltés új koppintással indul → a böngésző nem tiltja le
+    }catch(e){ toast('⚠ A PDF készítése nem sikerült.'); }
+    finally{ btn.disabled=false; btn.textContent=old; }
+  }
+  async function pdfAction(kind){
+    if(!pdfFile) return;
+    if(kind==='share'){ try{ await navigator.share({files:[pdfFile],title:'Karácsonyi ajándékok'}); $('#pdfDlg').close(); }catch(e){ if(e.name!=='AbortError') toast('⚠ Megosztás nem sikerült – használd a Letöltést.'); } }
+    else if(kind==='download'){ const a=document.createElement('a'); a.href=pdfUrl; a.download=pdfFile.name; document.body.appendChild(a); a.click(); a.remove(); }
+    else if(kind==='open'){ window.open(pdfUrl,'_blank'); }
+  }
 
   // ===================== Havazás =====================
   (function snow(){
