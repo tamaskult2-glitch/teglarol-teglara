@@ -154,6 +154,13 @@
   .idea .acts{flex-basis:100%;display:flex;gap:2px;align-items:center;justify-content:flex-end}
   .idea .conv{font-size:.8rem;padding:6px 10px;border-color:#d9a441;background:#fff6df}
   .ideas .add{margin:8px 12px 12px}
+  .ideas-top{margin:0 0 16px;background:#fffaf0}
+  .ideas-top>summary{font-size:1.02rem;padding:12px 14px}
+  .ig-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #efe6d2;background:#fbf3df}
+  .ig-h button{padding:6px 10px;font-size:.85rem}
+  .ig-empty{padding:6px 12px 10px;font-size:.82rem;color:var(--muted)}
+  .cam-btn{display:inline-flex;align-items:center;justify-content:center;min-width:48px;font-size:1.25rem;border:1px solid #d9a441;border-radius:10px;padding:6px 12px;background:#fff6df;cursor:pointer;margin:0}
+  .cam-btn:active{background:#fde9b8}
   /* Képválasztó */
   .pickrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
   .pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:#fff;cursor:pointer;font-size:.9rem;color:var(--ink);margin:0}
@@ -217,6 +224,7 @@
         <button data-act="import" title="Betöltés fájlból">⬆ Import</button>
         <input type="file" id="importFile" accept="application/json" hidden>
         <button data-act="pdf" title="PDF az aktuális szűrés szerint">📄 PDF</button>
+        <label class="cam-btn no-archive" title="Fényképezz – új ajándék a fotóból">📷<input type="file" id="quickCam" accept="image/*" capture="environment" hidden></label>
       </div>
       <div class="filters">
         <label class="flt"><span>📅 Év</span><select id="filterYear"></select></label>
@@ -407,6 +415,8 @@
     </div>
   </section>
 
+  <section id="ideaSection"></section>
+
   <div id="migrateBanner" class="banner" hidden>
     <span id="migrateText"></span>
     <button class="primary" data-act="migrate">Átvétel titkosítva</button>
@@ -437,6 +447,7 @@
 <dialog id="giftDlg">
   <form class="dlg" id="giftForm">
     <h3 id="giftDlgTitle">Új ajándék</h3>
+    <div class="field" id="giftPersonField" hidden><label>Kinek *</label><select name="person" id="giftPerson"></select></div>
     <div class="field"><label>Megnevezés *</label><input name="title" maxlength="120"><div class="history" id="giftHistory" hidden></div></div>
     <div class="grid2">
       <div class="field"><label>Ár (Ft)</label><input name="price" type="text" inputmode="numeric"></div>
@@ -773,7 +784,7 @@
   }
 
   function render(){
-    syncYearUi(); syncPersonUi(); syncGiverUi(); renderGivers();
+    syncYearUi(); syncPersonUi(); syncGiverUi(); renderGivers(); renderIdeas();
     [fPerson,fStatus,fGiver].forEach(x=>x.classList.toggle('on',!!x.value));
     fYear.classList.toggle('on',isArchive());   // aktív szűrő kiemelve
     const V=vis();
@@ -839,7 +850,6 @@
           <button class="ghost del-btn" data-act="delPerson" data-p="${p.id}" title="Törlés" aria-label="Törlés">🗑</button>
         </div>
         <div class="gifts">${gh}</div>
-        ${ideasHtml(p)}
       </article>`;
     }).join('');
   }
@@ -847,9 +857,8 @@
   // ===================== Ötletbank =====================
   const openIdeas=new Set();
   document.addEventListener('toggle',e=>{ const d=e.target; if(d.classList&&d.classList.contains('ideas')){ d.open?openIdeas.add(d.dataset.p):openIdeas.delete(d.dataset.p); } },true);
-  function ideasHtml(p){
-    const L=p.ideas||[];
-    const items=L.map(x=>{ const img=safeUrl(x.image), link=safeUrl(x.link);
+  function ideaItems(p){
+    return (p.ideas||[]).map(x=>{ const img=safeUrl(x.image), link=safeUrl(x.link);
       return `<div class="idea">
         <div class="th" style="${img?`background-image:url('${esc(img)}')`:''}">${img?'':'💡'}</div>
         <div class="tx"><b>${esc(x.text)}</b>
@@ -860,10 +869,14 @@
           <button class="ghost" data-act="editIdea" data-p="${p.id}" data-i="${x.id}" title="Szerkesztés" aria-label="Szerkesztés">✎</button>
           <button class="ghost" data-act="delIdea" data-p="${p.id}" data-i="${x.id}" title="Törlés" aria-label="Törlés">🗑</button>
         </div></div>`; }).join('');
-    return `<details class="ideas" data-p="${p.id}" ${openIdeas.has(p.id)?'open':''}>
-      <summary>💡 Ötletbank${L.length?` (${L.length})`:' – egész évben gyűjthető'}</summary>
-      ${items}
-      <button class="add" data-act="addIdea" data-p="${p.id}">+ Ötlet</button>
+  }
+  function renderIdeas(){
+    const V=vis(), n=V.reduce((a,p)=>a+(p.ideas||[]).length,0);
+    if(!persons.length){ $('#ideaSection').innerHTML=''; return; }
+    $('#ideaSection').innerHTML=`<details class="ideas ideas-top" data-p="top" ${openIdeas.has('top')?'open':''}>
+      <summary>💡 Ötletbank${n?` (${n})`:' – egész évben gyűjthető'}</summary>
+      ${V.map(p=>`<div class="ig-h"><b>${esc(p.name)}</b><button data-act="addIdea" data-p="${p.id}">+ Ötlet</button></div>
+        ${(p.ideas||[]).length?ideaItems(p):'<div class="ig-empty">Még nincs ötlet.</div>'}`).join('')}
     </details>`;
   }
 
@@ -936,12 +949,18 @@
 
   let gctx=null, pendingImg=null;
   function setPreview(src){ const pv=$('#imgPreview'); pv.style.display=src?'block':'none'; pv.style.backgroundImage=src?`url('${String(src).replace(/'/g,'%27')}')`:''; $('#clearImg').hidden=!src; }
+  bindPicker(['#quickCam'], d=>{
+    if(!persons.length){ toast('Előbb vegyél fel legalább egy személyt.'); return; }
+    openGift(null,null,null,d);
+  });
   bindPicker(['#imgCam','#imgFile'], d=>{ pendingImg=d; $('#giftForm').image.value=''; setPreview(d); });
   // Korábbi évek ajándékai + figyelmeztetés ismétlésre
   const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function updateHistory(){
     if(!gctx) return;
-    const p=findP(gctx.pid), box=$('#giftHistory'), self=gctx.gid&&p.gifts.find(x=>x.id===gctx.gid);
+    const box=$('#giftHistory'), p=findP(gctx.pid||$('#giftPerson').value);
+    if(!p){ box.hidden=true; return; }
+    const self=gctx.gid&&p.gifts.find(x=>x.id===gctx.gid);
     const myYear=self?giftYear(self):CUR_YEAR;
     const prev=p.gifts.filter(g=>giftYear(g)<myYear).sort((a,b)=>giftYear(b)-giftYear(a));
     if(!prev.length){ box.hidden=true; return; }
@@ -952,11 +971,21 @@
     box.hidden=false;
   }
   $('#giftForm').title.addEventListener('input',updateHistory);
-  function openGift(pid,gid,fromIdea){
-    gctx={pid,gid:gid||null,fromIdea:fromIdea||null}; pendingImg=null;
+  $('#giftPerson').addEventListener('change',updateHistory);
+  function openGift(pid,gid,fromIdea,photo){
+    gctx={pid:pid||null,gid:gid||null,fromIdea:fromIdea||null}; pendingImg=null;
     const f=$('#giftForm'); f.reset(); $('#giftErr').textContent='';
-    $('#giftDlgTitle').textContent=(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
-    if(fromIdea){
+    // Fotóból indítva: a címzettet itt kell kiválasztani (kötelező) – alapértelmezés a „Ki kapja” szűrő
+    $('#giftPersonField').hidden=!!pid;
+    if(!pid){
+      $('#giftPerson').innerHTML='<option value="">– válaszd ki –</option>'+persons.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+      $('#giftPerson').value=fPerson.value||'';
+    }
+    $('#giftDlgTitle').textContent=!pid?'📷 Új ajándék fotóból':(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
+    if(photo){
+      f.status.value='otlet'; pendingImg=photo; setPreview(photo);
+      if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value;
+    }else if(fromIdea){
       const x=findP(pid).ideas.find(i=>i.id===fromIdea);
       f.title.value=x.text||''; f.link.value=x.link||''; f.note.value=x.note||''; f.status.value='otlet';
       if(x.image){ pendingImg=x.image; } setPreview(x.image||'');
@@ -969,14 +998,16 @@
       setPreview(g.image);
     }else{ f.status.value='otlet'; setPreview(''); if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
     updateHistory();
-    $('#giftDlg').showModal(); f.title.focus();
+    $('#giftDlg').showModal(); (!pid&&!$('#giftPerson').value?$('#giftPerson'):f.title).focus();
   }
   $('#giftForm').image.addEventListener('input',e=>{ if(e.target.value) pendingImg=null; setPreview(e.target.value||pendingImg); });
   $('#giftForm').addEventListener('submit',e=>{
     e.preventDefault();
     const f=e.target, err=$('#giftErr'), title=f.title.value.trim(), price=parseNum(f.price.value), link=f.link.value.trim(), image=f.image.value.trim();
     const giver=canonGiver(f.giver.value);
-    err.textContent=!title?'A megnevezés kötelező.'
+    const target=gctx.pid||$('#giftPerson').value;
+    err.textContent=!target?'Válaszd ki, kinek szól.'
+      :!title?'A megnevezés kötelező.'
       :!giver?'Add meg, kitől kapja.'
       :(Number.isNaN(price)||price<0)?'Az ár csak nem negatív szám lehet.'
       :(link&&!/^https?:\/\//i.test(link))?'A link http:// vagy https:// kezdetű legyen.'
@@ -984,7 +1015,7 @@
     if(err.textContent) return;
     const data={title,price,giver,status:f.status.value,link,image:image||pendingImg||'',note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
-    const {pid,gid,fromIdea}=gctx;
+    const {gid,fromIdea}=gctx, pid=target;
     if(gid){ const old=findP(pid).gifts.find(x=>x.id===gid);
       write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...data,year:giftYear(old),created:old.created||Date.now()})}),opts); }
     else if(fromIdea){
