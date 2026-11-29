@@ -132,6 +132,7 @@
 <main>
   <div class="toolbar">
     <button class="primary" data-act="addPerson">+ Személy</button>
+    <select id="filterPerson" style="width:auto" title="Ki kapja"><option value="">Mindenkinek</option></select>
     <select id="filterStatus" style="width:auto"><option value="">Minden állapot</option></select>
     <select id="filterGiver" style="width:auto" title="Kitől kapja"><option value="">Mindenkitől</option></select>
     <span class="spacer"></span>
@@ -371,6 +372,14 @@
   fStatus.onchange=render;
   const fGiver=$('#filterGiver');
   fGiver.onchange=render;
+  const fPerson=$('#filterPerson');
+  fPerson.onchange=render;
+  const vis=()=>fPerson.value?persons.filter(p=>p.id===fPerson.value):persons;
+  function syncPersonUi(){
+    const cur=fPerson.value;
+    fPerson.innerHTML='<option value="">Mindenkinek</option>'+persons.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    fPerson.value=persons.some(p=>p.id===cur)?cur:'';   // törölt személy → szűrő automatikusan visszaáll
+  }
   const NONE='__none';
   const giverOf=g=>(g.giver||'').trim();
   // Az összes eddigi ajándékozó (kanonikus írásmód: az első előfordulás)
@@ -397,7 +406,7 @@
 
   function renderGivers(){
     const m=new Map();
-    persons.forEach(p=>p.gifts.forEach(g=>{
+    vis().forEach(p=>p.gifts.forEach(g=>{
       const n=giverOf(g)||'', k=n.toLowerCase()||NONE;
       if(!m.has(k)) m.set(k,{key:n?n:NONE,name:n||'(nincs megadva)',count:0,done:0,planned:0,committed:0,to:new Set()});
       const r=m.get(k), pr=+g.price||0;
@@ -419,21 +428,22 @@
   }
 
   function render(){
-    syncGiverUi(); renderGivers();
+    syncPersonUi(); syncGiverUi(); renderGivers();
+    const V=vis();
     let planned=0,committed=0,budget=0,count=0,done=0,over=0;
-    persons.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
+    V.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
     $('#stats').innerHTML=[
-      ['Személyek',persons.length],['Ajándékok',`${done} / ${count} beszerezve`],
+      ['Személyek',V.length],['Ajándékok',`${done} / ${count} beszerezve`],
       ['Tervezett összeg',fmt(planned)],['Elköltve / lekötve',fmt(committed)],
       ['Összes keret',budget?fmt(budget):'—'],['Keret felett',over?`<span class="over-txt">${over} fő</span>`:'0 fő']
     ].map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
-    if(!persons.length){
+    if(!V.length){
       $('#sumTable').innerHTML=`<tbody><tr><td class="empty">Még nincs személy. Kezdd a „+ Személy” gombbal.</td></tr></tbody>`;
     }else{
       $('#sumTable').innerHTML=`
         <thead><tr><th>Személy</th><th class="num">Kész</th><th class="num">Tervezett</th><th class="num">Elköltve</th><th class="num">Keret</th><th class="num">Maradék</th><th>Kihasználtság</th></tr></thead>
-        <tbody>${persons.map(p=>{
+        <tbody>${V.map(p=>{
           const t=totals(p), isOver=t.budget&&t.planned>t.budget, pct=t.budget?Math.min(100,t.planned/t.budget*100):0;
           return `<tr><td><a href="#p-${p.id}" style="color:inherit">${esc(p.name)}</a></td>
             <td class="num">${t.done}/${t.count}</td><td class="num">${fmt(t.planned)}</td><td class="num">${fmt(t.committed)}</td>
@@ -447,8 +457,10 @@
     const filter=fStatus.value;
     const gSel=fGiver.value, gName=gSel===NONE?'(nincs megadva)':gSel;
     document.querySelectorAll('.filter-note').forEach(x=>x.remove());
-    if(gSel) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">Szűrés: <b>${esc(gName)}</b> ajándékai · <a href="#" data-act="clearGiver">szűrés törlése</a></div>`);
-    $('#persons').innerHTML=persons.map((p,idx)=>{
+    const pSel=fPerson.value&&findP(fPerson.value);
+    if(gSel||pSel) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">Szűrés: ${pSel?`<b>${esc(pSel.name)}</b> kapja`:''}${pSel&&gSel?' · ':''}${gSel?`<b>${esc(gName)}</b> adja`:''} · <a href="#" data-act="clearFilters">szűrők törlése</a></div>`);
+    $('#persons').innerHTML=V.map(p=>{
+      const idx=persons.indexOf(p), canMove=!fPerson.value;
       const t=totals(p), isOver=t.budget&&t.planned>t.budget;
       const gifts=p.gifts.filter(g=>(!filter||g.status===filter)&&giverMatch(g));
       const gh=gifts.length?gifts.map(g=>{
@@ -476,8 +488,8 @@
           <span class="pill ${isOver?'over':''}">${fmt(t.planned)}${t.budget?` / ${fmt(t.budget)}`:''}</span>
           <button data-act="addGift" data-p="${p.id}">+ Ajándék</button>
           <button class="ghost" data-act="editPerson" data-p="${p.id}" title="Szerkesztés">✎</button>
-          ${idx>0?`<button class="ghost" data-act="up" data-p="${p.id}" title="Fel">▲</button>`:''}
-          ${idx<persons.length-1?`<button class="ghost" data-act="down" data-p="${p.id}" title="Le">▼</button>`:''}
+          ${canMove&&idx>0?`<button class="ghost" data-act="up" data-p="${p.id}" title="Fel">▲</button>`:''}
+          ${canMove&&idx<persons.length-1?`<button class="ghost" data-act="down" data-p="${p.id}" title="Le">▼</button>`:''}
           <button class="ghost" data-act="delPerson" data-p="${p.id}" title="Törlés">🗑</button>
         </div>
         <div class="gifts">${gh}</div>
@@ -605,7 +617,7 @@
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
-      case 'clearGiver': e.preventDefault(); fGiver.value=''; render(); break;
+      case 'clearFilters': e.preventDefault(); fGiver.value=''; fPerson.value=''; fStatus.value=''; render(); break;
       case 'logout': if(confirm('Kilépsz? Ezen az eszközön újra meg kell adni a kódot.')) logout(); break;
       case 'addPerson': openPerson(); break;
       case 'editPerson': openPerson(pid); break;
