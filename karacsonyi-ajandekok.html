@@ -100,7 +100,15 @@
   .gift .title{font-weight:600}
   .gift .price{font-weight:650;font-variant-numeric:tabular-nums}
   .gift .note{font-size:.85rem;color:var(--muted);white-space:pre-wrap}
-  .gift .row{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:auto;padding-top:6px}
+  /* Kártya alja: állapot balra · szerkesztés középen · törlés mindig a jobb szélen */
+  .gift .row{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-top:auto;padding-top:8px}
+  .gift .row .status{justify-self:start}
+  .gift .row .edit-btn{justify-self:center}
+  .gift .row .del-btn{justify-self:end}
+  .edit-btn{min-width:48px;min-height:44px;padding:4px 14px;font-size:1.35rem;line-height:1;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--green)}
+  .edit-btn:hover,.edit-btn:active{border-color:var(--green);background:#eef5f0}
+  .del-btn{min-width:44px;min-height:44px;font-size:1.1rem}
+  .person-head .del-btn{order:99}
   .gift a{color:var(--green);font-size:.85rem;word-break:break-all}
   .status{font-size:.75rem;padding:3px 8px;border-radius:999px;border:none;cursor:pointer}
   .s-otlet{background:#eee8de;color:#5b544a}
@@ -588,10 +596,8 @@
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
               <button class="status s-${st.id}" data-act="cycle" data-p="${p.id}" data-g="${g.id}" title="Következő állapot">${st.label}</button>
-              <span>
-                <button class="ghost" data-act="editGift" data-p="${p.id}" data-g="${g.id}" title="Szerkesztés">✎</button>
-                <button class="ghost" data-act="delGift" data-p="${p.id}" data-g="${g.id}" title="Törlés">🗑</button>
-              </span>
+              <button class="edit-btn" data-act="editGift" data-p="${p.id}" data-g="${g.id}" title="Szerkesztés" aria-label="Szerkesztés">✎</button>
+              <button class="ghost del-btn" data-act="delGift" data-p="${p.id}" data-g="${g.id}" title="Törlés" aria-label="Törlés">🗑</button>
             </div>
           </div></div>`;
       }).join(''):`<div class="empty">${filter?'Nincs ilyen állapotú ajándék.':'Még nincs ajándék.'}</div>`;
@@ -600,10 +606,10 @@
           <h2>${esc(p.name)}</h2>
           <span class="pill ${isOver?'over':''}">${fmt(t.planned)}${t.budget?` / ${fmt(t.budget)}`:''}</span>
           <button data-act="addGift" data-p="${p.id}">+ Ajándék</button>
-          <button class="ghost" data-act="editPerson" data-p="${p.id}" title="Szerkesztés">✎</button>
+          <button class="edit-btn" data-act="editPerson" data-p="${p.id}" title="Szerkesztés" aria-label="Szerkesztés">✎</button>
           ${canMove&&idx>0?`<button class="ghost" data-act="up" data-p="${p.id}" title="Fel">▲</button>`:''}
           ${canMove&&idx<persons.length-1?`<button class="ghost" data-act="down" data-p="${p.id}" title="Le">▼</button>`:''}
-          <button class="ghost" data-act="delPerson" data-p="${p.id}" title="Törlés">🗑</button>
+          <button class="ghost del-btn" data-act="delPerson" data-p="${p.id}" title="Törlés" aria-label="Törlés">🗑</button>
         </div>
         <div class="gifts">${gh}</div>
       </article>`;
