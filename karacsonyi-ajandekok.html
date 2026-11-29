@@ -38,6 +38,15 @@
   .flt select{width:100%}
   .flt select.on{border-color:var(--gold);background:#fff6df;font-weight:600;box-shadow:0 0 0 2px rgba(201,151,43,.35)}
   .tree-col{align-self:stretch;justify-content:space-between;display:flex;flex-direction:column;align-items:center;gap:8px;width:clamp(128px,36vw,250px)}
+  .advent{position:relative;z-index:2;width:86%;text-align:center;filter:sepia(.15) saturate(.9)}
+  .advent svg{display:block;width:100%;height:auto}
+  .advent .candle:not(.lit) .flame{display:none}
+  .advent .flame{transform-box:fill-box;transform-origin:50% 100%;animation:flicker 1.6s ease-in-out infinite}
+  .advent .candle:nth-child(odd) .flame{animation-delay:.5s}
+  @keyframes flicker{0%,100%{transform:scale(1) rotate(0)}30%{transform:scale(1.06,.94) rotate(-2deg)}60%{transform:scale(.95,1.05) rotate(2deg)}}
+  .paused .advent .flame{animation-play-state:paused}
+  @media (prefers-reduced-motion:reduce){.advent .flame{animation:none}}
+  .advent-t{font-size:.72rem;font-weight:700;color:#efe3c8;letter-spacing:.3px;margin-top:-2px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
   .countdown{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;gap:6px}
   .cd{background:rgba(250,244,230,.94);border:1px solid rgba(201,151,43,.7);border-radius:10px;padding:5px 6px 6px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
   .cd-t{font-size:.68rem;font-weight:700;color:#7a2f2a;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -269,6 +278,38 @@
     </div>
     <div class="tree-col">
     <div class="countdown" id="countdown" aria-live="off"></div>
+    <div class="advent">
+      <svg viewBox="0 0 200 112" aria-hidden="true">
+        <defs><radialGradient id="fglow"><stop offset="0" stop-color="#ffe08a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient></defs>
+        <ellipse cx="100" cy="86" rx="84" ry="24" fill="#1a3a29"/>
+        <ellipse cx="24.3" cy="79.2" rx="13" ry="5" fill="#3a7a56" transform="rotate(284 24.3 79.2)"/><ellipse cx="30.9" cy="74.7" rx="13" ry="5" fill="#2f6a4a" transform="rotate(298 30.9 74.7)"/><ellipse cx="41.6" cy="70.7" rx="13" ry="5" fill="#24553b" transform="rotate(312 41.6 70.7)"/><ellipse cx="55.7" cy="67.5" rx="13" ry="5" fill="#3a7a56" transform="rotate(325 55.7 67.5)"/><ellipse cx="72.3" cy="65.3" rx="13" ry="5" fill="#2f6a4a" transform="rotate(339 72.3 65.3)"/><ellipse cx="90.6" cy="64.1" rx="13" ry="5" fill="#24553b" transform="rotate(353 90.6 64.1)"/><ellipse cx="109.4" cy="64.1" rx="13" ry="5" fill="#3a7a56" transform="rotate(7 109.4 64.1)"/><ellipse cx="127.7" cy="65.3" rx="13" ry="5" fill="#2f6a4a" transform="rotate(21 127.7 65.3)"/><ellipse cx="144.3" cy="67.5" rx="13" ry="5" fill="#24553b" transform="rotate(35 144.3 67.5)"/><ellipse cx="158.4" cy="70.7" rx="13" ry="5" fill="#3a7a56" transform="rotate(48 158.4 70.7)"/><ellipse cx="169.1" cy="74.7" rx="13" ry="5" fill="#2f6a4a" transform="rotate(62 169.1 74.7)"/><ellipse cx="175.7" cy="79.2" rx="13" ry="5" fill="#24553b" transform="rotate(76 175.7 79.2)"/>
+        <g class="candle" data-i="1">
+        <rect x="39" y="42" width="14" height="36" rx="2" fill="#6e4a7e"/>
+        <rect x="39" y="42" width="4" height="36" rx="2" fill="#fff" opacity=".18"/>
+        <path d="M46 42 v-5" stroke="#3a2a1a" stroke-width="1.4"/>
+        <g class="flame"><circle cx="46" cy="32" r="11" fill="url(#fglow)"/><path d="M46 22 q6 8 0 13 q-6 -5 0 -13z" fill="#ffd56b"/><path d="M46 27 q2.6 4 0 7 q-2.6 -3 0 -7z" fill="#fff4cf"/></g>
+      </g><g class="candle" data-i="2">
+        <rect x="74" y="52" width="14" height="36" rx="2" fill="#6e4a7e"/>
+        <rect x="74" y="52" width="4" height="36" rx="2" fill="#fff" opacity=".18"/>
+        <path d="M81 52 v-5" stroke="#3a2a1a" stroke-width="1.4"/>
+        <g class="flame"><circle cx="81" cy="42" r="11" fill="url(#fglow)"/><path d="M81 32 q6 8 0 13 q-6 -5 0 -13z" fill="#ffd56b"/><path d="M81 37 q2.6 4 0 7 q-2.6 -3 0 -7z" fill="#fff4cf"/></g>
+      </g><g class="candle" data-i="3">
+        <rect x="112" y="52" width="14" height="36" rx="2" fill="#c98fa3"/>
+        <rect x="112" y="52" width="4" height="36" rx="2" fill="#fff" opacity=".18"/>
+        <path d="M119 52 v-5" stroke="#3a2a1a" stroke-width="1.4"/>
+        <g class="flame"><circle cx="119" cy="42" r="11" fill="url(#fglow)"/><path d="M119 32 q6 8 0 13 q-6 -5 0 -13z" fill="#ffd56b"/><path d="M119 37 q2.6 4 0 7 q-2.6 -3 0 -7z" fill="#fff4cf"/></g>
+      </g><g class="candle" data-i="4">
+        <rect x="147" y="42" width="14" height="36" rx="2" fill="#6e4a7e"/>
+        <rect x="147" y="42" width="4" height="36" rx="2" fill="#fff" opacity=".18"/>
+        <path d="M154 42 v-5" stroke="#3a2a1a" stroke-width="1.4"/>
+        <g class="flame"><circle cx="154" cy="32" r="11" fill="url(#fglow)"/><path d="M154 22 q6 8 0 13 q-6 -5 0 -13z" fill="#ffd56b"/><path d="M154 27 q2.6 4 0 7 q-2.6 -3 0 -7z" fill="#fff4cf"/></g>
+      </g>
+        <ellipse cx="178.0" cy="84.0" rx="13" ry="5" fill="#2f6a4a" transform="rotate(90 178.0 84.0)"/><ellipse cx="175.7" cy="88.8" rx="13" ry="5" fill="#24553b" transform="rotate(104 175.7 88.8)"/><ellipse cx="169.1" cy="93.3" rx="13" ry="5" fill="#3a7a56" transform="rotate(118 169.1 93.3)"/><ellipse cx="158.4" cy="97.3" rx="13" ry="5" fill="#2f6a4a" transform="rotate(132 158.4 97.3)"/><ellipse cx="144.3" cy="100.5" rx="13" ry="5" fill="#24553b" transform="rotate(145 144.3 100.5)"/><ellipse cx="127.7" cy="102.7" rx="13" ry="5" fill="#3a7a56" transform="rotate(159 127.7 102.7)"/><ellipse cx="109.4" cy="103.9" rx="13" ry="5" fill="#2f6a4a" transform="rotate(173 109.4 103.9)"/><ellipse cx="90.6" cy="103.9" rx="13" ry="5" fill="#24553b" transform="rotate(187 90.6 103.9)"/><ellipse cx="72.3" cy="102.7" rx="13" ry="5" fill="#3a7a56" transform="rotate(201 72.3 102.7)"/><ellipse cx="55.7" cy="100.5" rx="13" ry="5" fill="#2f6a4a" transform="rotate(215 55.7 100.5)"/><ellipse cx="41.6" cy="97.3" rx="13" ry="5" fill="#24553b" transform="rotate(228 41.6 97.3)"/><ellipse cx="30.9" cy="93.3" rx="13" ry="5" fill="#3a7a56" transform="rotate(242 30.9 93.3)"/><ellipse cx="24.3" cy="88.8" rx="13" ry="5" fill="#2f6a4a" transform="rotate(256 24.3 88.8)"/><ellipse cx="22.0" cy="84.0" rx="13" ry="5" fill="#24553b" transform="rotate(270 22.0 84.0)"/>
+        <circle cx="166.9" cy="89.0" r="2.6" fill="#a8423a"/><circle cx="137.9" cy="98.3" r="2.6" fill="#a8423a"/><circle cx="91.2" cy="100.9" r="2.6" fill="#a8423a"/><circle cx="48.6" cy="95.6" r="2.6" fill="#a8423a"/><circle cx="30.1" cy="84.8" r="2.6" fill="#a8423a"/><circle cx="44.2" cy="73.7" r="2.6" fill="#a8423a"/><circle cx="84.5" cy="67.4" r="2.6" fill="#a8423a"/><circle cx="132.0" cy="68.9" r="2.6" fill="#a8423a"/><circle cx="164.5" cy="77.4" r="2.6" fill="#a8423a"/>
+        <path d="M100 104 q-12 -8 -16 0 q8 4 16 0 q12 -8 16 0 q-8 4 -16 0 M100 104 l-6 8 M100 104 l6 8" fill="#c9972b" stroke="#c9972b" stroke-width="1.6"/>
+      </svg>
+      <div class="advent-t" id="adventText"></div>
+    </div>
     <svg class="tree" viewBox="0 0 200 270" aria-hidden="true">
       <defs>
         <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#1f4a35"/><stop offset=".55" stop-color="#2f6a4a"/><stop offset="1" stop-color="#1a3f2d"/></linearGradient>
@@ -1099,9 +1140,25 @@
     const t=new Date(y,ev.m,ev.d,ev.h);
     return {t, today: now>=t};
   }
+  // Advent: 4. vasárnap = a december 24-ét megelőző (vagy azzal egyező) vasárnap; 1. = 3 héttel korábban.
+  // Január 6-ig (Vízkereszt) mind a 4 gyertya ég, utána a következő adventig egy sem.
+  function adventSundays(y){ const d24=new Date(y,11,24), a4=new Date(y,11,24-d24.getDay()); return [21,14,7,0].map(k=>new Date(a4.getFullYear(),a4.getMonth(),a4.getDate()-k)); }
+  function adventState(now){
+    if(now.getMonth()===0&&now.getDate()<=6) return {lit:4, first:null};
+    const su=adventSundays(now.getFullYear());
+    return {lit:su.filter(d=>now>=d).length, first:su[0]};
+  }
+  function renderAdvent(now){
+    const {lit,first}=adventState(now);
+    document.querySelectorAll('.advent .candle').forEach(c=>c.classList.toggle('lit',+c.dataset.i<=lit));
+    const t=$('#adventText'); if(!t) return;
+    t.textContent = lit===0 ? `Advent kezdete: ${first.toLocaleDateString('hu-HU',{month:'long',day:'numeric'})}`
+      : now>=new Date(now.getFullYear(),11,25)||now.getMonth()===0 ? 'Áldott karácsonyt!' : `Advent ${lit}. hete`;
+  }
   let cdTimer;
   function tickCountdown(){
     clearTimeout(cdTimer);
+    renderAdvent(new Date());
     const box=$('#countdown'); if(!box) return;
     const now=new Date();
     box.innerHTML=EVENTS.map(ev=>({ev,...evState(ev,now)})).sort((a,b)=>a.t-b.t).map(({ev,t,today})=>{
