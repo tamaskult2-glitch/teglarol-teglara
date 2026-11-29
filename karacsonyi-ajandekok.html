@@ -54,6 +54,12 @@
   td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   tr:last-child td{border-bottom:none}
   tfoot td{font-weight:650;background:#faf8f4}
+  /* Első oszlop (név) rögzítve vízszintes görgetéskor */
+  .table-wrap th:first-child,.table-wrap td:first-child{position:sticky;left:0;z-index:1;background:var(--card);box-shadow:inset -1px 0 0 var(--line)}
+  .table-wrap tfoot td:first-child{background:#faf8f4}
+  .table-wrap tr.click:hover td:first-child{background:#faf8f4}
+  .table-wrap tr.sel td:first-child{background:#eef5f0}
+  .table-wrap td:first-child{max-width:40vw;overflow:hidden;text-overflow:ellipsis}
   .bar{height:6px;background:#eee8de;border-radius:3px;overflow:hidden;min-width:80px}
   .bar>span{display:block;height:100%;background:var(--green)}
   .bar.over>span{background:var(--red)}
