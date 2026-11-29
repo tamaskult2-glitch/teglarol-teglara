@@ -208,6 +208,19 @@
   .hint{font-size:.75rem;color:var(--muted);margin-top:3px}
   .shake{animation:shake .4s}
   @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+  /* Lebegő szűrőgomb + alsó panel */
+  .fab{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px;align-items:center}
+  .fab button{border:none;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.3);min-height:48px}
+  .fab-flt{background:var(--green);color:#fff;font-weight:600;padding:10px 16px;position:relative}
+  .fab-top{background:#fff;color:var(--ink);width:48px;padding:0;font-size:1.1rem}
+  .fab .badge{position:absolute;top:-6px;right:-4px;background:var(--gold);color:#1f2421;font-size:.72rem;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+  body.locked .fab{display:none!important}
+  dialog.sheet{margin:auto auto 0;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  dialog.sheet[open]{animation:sheetUp .22s ease-out}
+  @keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .sheet .filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .sheet .flt span{color:var(--muted)}
+  @media print{.fab{display:none!important}}
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
   #toast.show{opacity:1}
   @media (max-width:520px){.grid2{grid-template-columns:1fr}}
@@ -266,11 +279,13 @@
         <label class="cam-btn no-archive" title="Fényképezz – új ajándék a fotóból">📷 Fotó<input type="file" id="quickCam" accept="image/*" capture="environment" hidden></label>
       </div>
       <div class="countdown" id="countdown" aria-live="off"></div>
+      <div id="filtersHome" style="display:contents">
       <div class="filters">
         <label class="flt"><span>📅 Év</span><select id="filterYear"></select></label>
         <label class="flt"><span>🎁 Ki kapja</span><select id="filterPerson"><option value="">Mindenki</option></select></label>
         <label class="flt"><span>📦 Állapot</span><select id="filterStatus"><option value="">Minden állapot</option></select></label>
         <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
+      </div>
       </div>
       <svg class="scene" viewBox="0 -14 252 189" aria-hidden="true">
         <defs>
@@ -544,6 +559,22 @@
       <button type="button" data-act="pdfOpen">👁 Megnyitás</button>
       <button type="button" data-act="pdfDownload">⬇ Letöltés</button>
       <button type="button" class="primary" data-act="pdfShare" id="pdfShare">📤 Megosztás / mentés</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="fab" id="fab" hidden>
+  <button type="button" data-act="toTop" class="fab-top" aria-label="Vissza a tetejére" title="Vissza a tetejére">⬆</button>
+  <button type="button" data-act="openSheet" class="fab-flt">🔍 Szűrők<span class="badge" id="fabBadge" hidden></span></button>
+</div>
+
+<dialog id="filterSheet" class="sheet">
+  <div class="dlg">
+    <h3>🔍 Szűrők</h3>
+    <div id="sheetSlot"></div>
+    <div class="actions">
+      <button type="button" data-act="clearFilters">Szűrők törlése</button>
+      <button type="button" class="primary" data-act="closeSheet">Kész</button>
     </div>
   </div>
 </dialog>
@@ -827,7 +858,8 @@
   function render(){
     syncYearUi(); syncPersonUi(); syncGiverUi(); renderGivers(); renderIdeas();
     [fPerson,fStatus,fGiver].forEach(x=>x.classList.toggle('on',!!x.value));
-    fYear.classList.toggle('on',isArchive());   // aktív szűrő kiemelve
+    fYear.classList.toggle('on',isArchive());
+    if(typeof updateFab==='function') updateFab();   // aktív szűrő kiemelve
     const V=vis();
     let planned=0,committed=0,budget=0,count=0,done=0,over=0;
     V.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
@@ -1118,6 +1150,9 @@
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
+      case 'openSheet': openSheet(); break;
+      case 'closeSheet': sheet.close(); break;
+      case 'toTop': window.scrollTo({top:0,behavior:'smooth'}); break;
       case 'clearFilters': e.preventDefault(); fGiver.value=''; fPerson.value=''; fStatus.value=''; fYear.value=String(CUR_YEAR); render(); break;
       case 'logout': if(confirm('Kilépsz? Ezen az eszközön újra meg kell adni a kódot.')) logout(); break;
       case 'addPerson': openPerson(); break;
@@ -1413,6 +1448,15 @@
       L.setAttribute('viewBox',`${(-(vw-600)/2).toFixed(1)} 0 ${vw.toFixed(1)} 230`); L.style.height=(230*W/vw).toFixed(1)+'px'; };
     fit(); new ResizeObserver(fit).observe(L.parentElement);
   })();
+
+  // ===================== Lebegő szűrő =====================
+  // Egyetlen szűrő-készlet létezik: a panel megnyitásakor maga az elem költözik át, bezáráskor vissza – nincs mit szinkronban tartani.
+  const sheet=$('#filterSheet'), fltEl=document.querySelector('.filters'), fltHome=$('#filtersHome');
+  function openSheet(){ $('#sheetSlot').appendChild(fltEl); sheet.showModal(); }
+  sheet.addEventListener('close',()=>{ fltHome.appendChild(fltEl); });
+  function activeFilterCount(){ return [isArchive(),!!fPerson.value,!!fStatus.value,!!fGiver.value].filter(Boolean).length; }
+  function updateFab(){ const n=activeFilterCount(), b=$('#fabBadge'); b.hidden=!n; b.textContent=n; }
+  new IntersectionObserver(([en])=>{ $('#fab').hidden=en.isIntersecting; },{threshold:0}).observe(document.querySelector('.hero'));
 
   // ===================== Havazás =====================
   (function snow(){
