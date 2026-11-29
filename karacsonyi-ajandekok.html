@@ -34,7 +34,16 @@
   .flt span{font-size:.72rem;color:#efe3c8;font-weight:600;text-transform:uppercase;letter-spacing:.4px;padding-left:2px}
   .flt select{width:100%}
   .flt select.on{border-color:var(--gold);background:#fff6df;font-weight:600;box-shadow:0 0 0 2px rgba(201,151,43,.35)}
-  .tree{position:relative;z-index:0;width:clamp(120px,34vw,240px);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+  .tree-col{display:flex;flex-direction:column;align-items:center;gap:8px;width:clamp(128px,36vw,250px)}
+  .countdown{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;gap:6px}
+  .cd{background:rgba(250,244,230,.94);border:1px solid rgba(201,151,43,.7);border-radius:10px;padding:5px 6px 6px;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .cd-t{font-size:.68rem;font-weight:700;color:#7a2f2a;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cd-n{display:flex;justify-content:center;gap:4px;margin-top:3px}
+  .cd-n div{min-width:30px;background:#203c37;color:#fff;border-radius:6px;padding:2px 3px;line-height:1.05}
+  .cd-n b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}
+  .cd-n small{display:block;font-size:.58rem;color:#efe3c8;text-transform:uppercase}
+  .cd-today{font-weight:700;color:#2f6b4f;font-size:.85rem;margin-top:2px}
+  .tree{position:relative;z-index:0;width:100%;height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
   .tree .lights circle{animation:twinkle 2.4s ease-in-out infinite}
   .tree .lights circle:nth-child(2n){animation-delay:.8s}.tree .lights circle:nth-child(3n){animation-delay:1.6s}
   @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
@@ -183,6 +192,8 @@
         <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
       </div>
     </div>
+    <div class="tree-col">
+    <div class="countdown" id="countdown" aria-live="off"></div>
     <svg class="tree" viewBox="0 0 200 270" aria-hidden="true">
       <defs>
         <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#1f4a35"/><stop offset=".55" stop-color="#2f6a4a"/><stop offset="1" stop-color="#1a3f2d"/></linearGradient>
@@ -227,6 +238,7 @@
       <circle cx="100" cy="30" r="20" fill="url(#glow)"/>
       <path d="M100 16l4 9.5 10 .8-7.6 6.6 2.4 9.8L100 37.5l-8.8 5.2 2.4-9.8-7.6-6.6 10-.8z" fill="#e3b54d" stroke="#a87b1f" stroke-width=".8"/>
     </svg>
+    </div>
   </section>
 
   <div id="migrateBanner" class="banner" hidden>
@@ -431,7 +443,7 @@
   // Háttérbe tett böngésző: kapcsolat és animációk leállítva; visszatéréskor tiszta újraindítás.
   const root=document.documentElement;
   function sleepMode(){ stopLive(); root.classList.add('paused'); }
-  function wake(){ root.classList.remove('paused'); if(KEY){ startLive(); load(); } }
+  function wake(){ root.classList.remove('paused'); tickCountdown(); if(KEY){ startLive(); load(); } }
   document.addEventListener('visibilitychange',()=>{ document.hidden?sleepMode():wake(); });
   window.addEventListener('pagehide',sleepMode);
   window.addEventListener('pageshow',e=>{ if(e.persisted) wake(); });
@@ -969,6 +981,35 @@
     else if(kind==='download'){ const a=document.createElement('a'); a.href=pdfUrl; a.download=pdfFile.name; document.body.appendChild(a); a.click(); a.remove(); }
     else if(kind==='open'){ window.open(pdfUrl,'_blank'); }
   }
+
+  // ===================== Visszaszámláló =====================
+  // Célpont: az esemény napján 18:00 (helyi idő). 18:00 és éjfél között „ma este” üzenet,
+  // éjfél után automatikusan a következő évre ugrik – évente nem kell hozzányúlni.
+  const EVENTS=[
+    {label:'🎅 Mikulás estéig', m:11, d:5,  h:18, today:'🎅 Ma este jön a Mikulás!'},
+    {label:'🎄 Szentestéig',    m:11, d:24, h:18, today:'🎄 Boldog Szentestét!'}
+  ];
+  function evState(ev,now){
+    let y=now.getFullYear();
+    if(now>=new Date(y,ev.m,ev.d+1)) y++;                 // az esemény estéje már elmúlt
+    const t=new Date(y,ev.m,ev.d,ev.h);
+    return {t, today: now>=t};
+  }
+  let cdTimer;
+  function tickCountdown(){
+    clearTimeout(cdTimer);
+    const box=$('#countdown'); if(!box) return;
+    const now=new Date();
+    box.innerHTML=EVENTS.map(ev=>({ev,...evState(ev,now)})).sort((a,b)=>a.t-b.t).map(({ev,t,today})=>{
+      if(today) return `<div class="cd"><div class="cd-today">${ev.today}</div></div>`;
+      const min=Math.ceil((t-now)/60000), d=Math.floor(min/1440), h=Math.floor(min%1440/60), mm=min%60;
+      return `<div class="cd" title="${t.toLocaleString('hu-HU',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})}">
+        <div class="cd-t">${ev.label}</div>
+        <div class="cd-n"><div><b>${d}</b><small>nap</small></div><div><b>${h}</b><small>óra</small></div><div><b>${String(mm).padStart(2,'0')}</b><small>perc</small></div></div></div>`;
+    }).join('');
+    cdTimer=setTimeout(tickCountdown, 60000-(now.getSeconds()*1000+now.getMilliseconds())+50);   // percfordulóra igazítva
+  }
+  tickCountdown();
 
   // ===================== Havazás =====================
   (function snow(){
