@@ -12,6 +12,7 @@
     --radius:14px;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.4}
   header{background:var(--green);color:#fff;padding:16px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   header h1{margin:0;font-size:1.35rem;flex:1;min-width:200px}
@@ -111,7 +112,7 @@
     <div style="font-size:2.4rem">🎄</div>
     <h2>Ajándéktervező</h2>
     <p>Az oldal kóddal védett.</p>
-    <input type="password" name="code" placeholder="Belépési kód" autocomplete="current-password">
+    <input type="password" name="code" placeholder="Belépési kód" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
     <label class="remember"><input type="checkbox" name="remember"> Emlékezzen rám ezen az eszközön</label>
     <div class="err" id="gateErr"></div>
     <button class="primary" type="submit">Belépés</button>
@@ -336,7 +337,7 @@
   }
   $('#gateForm').addEventListener('submit',async e=>{
     e.preventDefault();
-    const f=e.target, btn=f.querySelector('button'), err=$('#gateErr'), code=f.code.value.trim();
+    const f=e.target, btn=f.querySelector('button'), err=$('#gateErr'), code=f.code.value.trim().toLowerCase();
     if(!code){ err.textContent='Add meg a kódot.'; return; }
     btn.disabled=true; err.textContent='';
     try{
