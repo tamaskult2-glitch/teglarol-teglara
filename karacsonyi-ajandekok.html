@@ -80,6 +80,10 @@
   @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
   .snow{position:absolute;inset:0;z-index:1;pointer-events:none;contain:strict}
   .land .cabin{filter:saturate(.85)}
+  .scene{cursor:pointer}
+  .scene .sc{opacity:0;transition:opacity 1.4s ease;pointer-events:none}
+  .scene .sc.on{opacity:1}
+  .sc-label{position:absolute}
   .land{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;z-index:0;pointer-events:none}
   .land .smoke circle{transform-box:fill-box;transform-origin:center;animation:smoke 9s linear infinite;opacity:0}
   @keyframes smoke{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:.75}100%{transform:translate(18px,-80px) scale(2.2);opacity:0}}
@@ -287,7 +291,7 @@
         <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
       </div>
       </div>
-      <svg class="scene" viewBox="0 -14 252 189" aria-hidden="true">
+      <svg class="scene" viewBox="0 -14 252 189" role="img" aria-label="Váltakozó téli jelenet – koppints a következőhöz">
         <defs>
           <radialGradient id="hglow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
           <g id="deer">
@@ -310,7 +314,9 @@
             <path d="M15.6 9 Q16 4 20 4.5 Q24.5 4 24.4 9 Q22 6.5 20 7 Q17.5 6.5 15.6 9Z" fill="#d9a441"/>
           </g>
         </defs>
-        <!-- csillagpor-csík a szán mögött -->
+        <g class="sc on" data-name="Mikulás">
+          <circle cx="222" cy="22" r="13" fill="#f4ecd0" opacity=".9"/><circle cx="228" cy="18" r="12" fill="#14295a" opacity=".0"/>
+          <g transform="translate(0 40)"><!-- csillagpor-csík a szán mögött -->
         <g fill="#f3e2b0">
           <circle cx="6" cy="78" r="1.2" opacity=".5"/><circle cx="16" cy="72" r="1.6" opacity=".7"/><circle cx="12" cy="84" r="1" opacity=".5"/>
           <circle cx="26" cy="66" r="1.4" opacity=".8"/><circle cx="22" cy="76" r="1" opacity=".6"/><circle cx="34" cy="70" r="1.8"/>
@@ -339,12 +345,22 @@
         <use href="#deer" transform="translate(140 6) rotate(-8) scale(.92)"/>
         <use href="#deer" transform="translate(186 -10) rotate(-12) scale(.92)"/>
         <circle cx="240" cy="-1" r="0"/>
-        <!-- talaj -->
-        
-        <!-- angyal a jászol fölött -->
-        <use href="#angel" transform="translate(96 92) scale(.9)"/>
-        <!-- jászol Jézuskával -->
-        <g transform="translate(150 120)">
+        </g>
+        </g>
+        <g class="sc" data-name="Betlehem">
+          <!-- betlehemi csillag -->
+          <g transform="translate(196 4)">
+            <circle r="16" fill="url(#hglow)"/>
+            <path d="M0 -11 L2.6 -2.6 L11 0 L2.6 2.6 L0 11 L-2.6 2.6 L-11 0 L-2.6 -2.6Z" fill="#ffe6a0"/>
+            <path d="M-2 4 L-60 70" stroke="#ffe6a0" stroke-width="1.4" opacity=".55"/><path d="M0 5 L-40 80" stroke="#ffe6a0" stroke-width="1" opacity=".35"/>
+          </g>
+          <!-- istálló -->
+          <path d="M38 150 V96 L96 66 L154 96 V150" fill="#4a3424" opacity=".9"/>
+          <path d="M30 100 L96 62 L162 100" stroke="#f4f7fc" stroke-width="7" fill="none" stroke-linecap="round"/>
+          <path d="M48 150 V104 M144 150 V104" stroke="#2e1f14" stroke-width="5"/>
+          <rect x="60" y="108" width="72" height="42" fill="#2a1b10" opacity=".55"/>
+          <g transform="translate(66 112)"><!-- jászol Jézuskával -->
+        <g>
           <circle cx="30" cy="12" r="22" fill="url(#hglow)"/>
           <path d="M6 22 L54 40 M54 22 L6 40" stroke="#5a3b26" stroke-width="3" stroke-linecap="round"/>
           <path d="M0 14 L60 14 L54 27 L6 27 Z" fill="#7a5233"/>
@@ -356,8 +372,77 @@
           <circle cx="16" cy="8" r="4.6" fill="#f3d9bf"/>
           <path d="M12 6.5 Q16 2.5 20 6.5" stroke="#d9a441" stroke-width="1.4" fill="none"/>
         </g>
-        <!-- második angyal -->
-        <use href="#angel" transform="translate(200 72) scale(.7)"/>
+        </g>
+          <use href="#angel" transform="translate(8 60) scale(.75)"/>
+          <use href="#angel" transform="translate(158 60) scale(.75)"/>
+          <!-- bárány -->
+          <g transform="translate(176 136)">
+            <ellipse cx="14" cy="8" rx="14" ry="9" fill="#f6f1e4"/><circle cx="4" cy="4" r="5" fill="#f6f1e4"/><circle cx="12" cy="1" r="5" fill="#f6f1e4"/><circle cx="22" cy="3" r="5" fill="#f6f1e4"/>
+            <ellipse cx="-2" cy="6" rx="5" ry="4" fill="#3a2a1e"/><path d="M6 16 v6 M20 16 v6" stroke="#3a2a1e" stroke-width="2.2"/>
+          </g>
+        </g>
+        <g class="sc" data-name="Hóember">
+          <!-- domb -->
+          <path d="M0 160 Q70 112 150 150 Q200 170 252 162 V175 H0Z" fill="#eef3fb"/>
+          <!-- hóember -->
+          <g transform="translate(176 70)">
+            <ellipse cx="0" cy="78" rx="30" ry="26" fill="#f8fbff"/><ellipse cx="0" cy="40" rx="22" ry="19" fill="#f8fbff"/><circle cx="0" cy="12" r="15" fill="#f8fbff"/>
+            <path d="M-26 80 Q0 92 26 80" stroke="#c9d6ea" stroke-width="2" fill="none"/>
+            <rect x="-12" y="-14" width="24" height="16" rx="2" fill="#2a2a32"/><rect x="-18" y="0" width="36" height="4" rx="2" fill="#2a2a32"/><rect x="-12" y="-4" width="24" height="3" fill="#a8423a"/>
+            <circle cx="-5" cy="10" r="1.8" fill="#222"/><circle cx="5" cy="10" r="1.8" fill="#222"/>
+            <path d="M0 14 l14 3 l-14 2 z" fill="#e2852f"/>
+            <path d="M-6 21 q6 4 12 0" stroke="#333" stroke-width="1.4" fill="none" stroke-dasharray="1 2.4"/>
+            <path d="M-17 27 Q0 34 17 27 L15 33 Q0 38 -15 33Z" fill="#a8423a"/><path d="M8 31 l4 18 l7 -2 l-4 -16z" fill="#a8423a"/><path d="M10 38 h6 M11 43 h6" stroke="#e3b54d" stroke-width="1.4"/>
+            <circle cx="0" cy="36" r="2" fill="#333"/><circle cx="0" cy="45" r="2" fill="#333"/><circle cx="0" cy="70" r="2.2" fill="#333"/>
+            <path d="M-20 38 L-46 22 M-36 28 l-5 -9 M-40 25 l-9 -1" stroke="#5a3b26" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M20 38 L44 26 M36 30 l3 -9" stroke="#5a3b26" stroke-width="2.6" stroke-linecap="round"/>
+          </g>
+          <!-- szánkózó gyerek -->
+          <g transform="translate(40 112) rotate(14)">
+            <path d="M-4 22 L54 22 Q62 22 62 14" stroke="#c9972b" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <path d="M6 22 v-6 M44 22 v-6" stroke="#c9972b" stroke-width="2"/>
+            <rect x="0" y="12" width="52" height="6" rx="2" fill="#a8423a"/>
+            <path d="M14 12 Q16 -6 30 -4 L36 12Z" fill="#4f8a8b"/>
+            <path d="M28 4 l18 6" stroke="#4f8a8b" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="26" cy="-10" r="7" fill="#f3d9bf"/>
+            <path d="M19 -11 Q26 -24 33 -11Z" fill="#a8423a"/><circle cx="26" cy="-21" r="2.6" fill="#f8f4ea"/>
+            <path d="M19 -4 h14" stroke="#e3b54d" stroke-width="3"/><path d="M20 -4 l-8 8" stroke="#e3b54d" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <!-- hógolyók -->
+          <circle cx="120" cy="150" r="5" fill="#f8fbff"/><circle cx="130" cy="153" r="4" fill="#f8fbff"/><circle cx="125" cy="146" r="3.4" fill="#f8fbff"/>
+          <path d="M30 150 q20 -6 50 6" stroke="#c9d6ea" stroke-width="1.5" fill="none" stroke-dasharray="3 4"/>
+        </g>
+        <g class="sc" data-name="Korcsolyázás">
+          <!-- befagyott tó -->
+          <ellipse cx="126" cy="146" rx="118" ry="24" fill="#9fc0e6"/><ellipse cx="126" cy="144" rx="112" ry="20" fill="#c3d9f2"/>
+          <path d="M40 142 q30 -6 60 2 M140 150 q30 -8 70 -2 M80 154 q20 4 50 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/>
+          <!-- lámpa -->
+          <g transform="translate(222 56)">
+            <circle cx="0" cy="8" r="22" fill="url(#hglow)"/>
+            <path d="M0 18 V92" stroke="#2e2e36" stroke-width="3.4"/><path d="M-7 96 h14" stroke="#2e2e36" stroke-width="3"/>
+            <path d="M-7 0 h14 l-3 16 h-8z" fill="#ffd98a" stroke="#2e2e36" stroke-width="2"/><path d="M-9 0 l9 -7 l9 7z" fill="#2e2e36"/>
+            <path d="M-9 -1 q9 -9 18 0" fill="#f4f7fc"/>
+          </g>
+          <!-- korcsolyázók -->
+          <g transform="translate(70 76)">
+            <circle cx="0" cy="0" r="7" fill="#f3d9bf"/><path d="M-7 -2 Q0 -14 7 -2Z" fill="#4f8a8b"/><circle cx="0" cy="-12" r="2.4" fill="#f8f4ea"/>
+            <path d="M-8 9 L8 9 L10 38 L-10 38Z" fill="#a8423a"/>
+            <path d="M-5 8 h10 l12 6" stroke="#e3b54d" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+            <path d="M-8 14 L-22 26 M8 14 L22 8" stroke="#a8423a" stroke-width="4" stroke-linecap="round"/>
+            <path d="M-4 38 L-8 58 M4 38 L16 54" stroke="#2e2e36" stroke-width="4.4" stroke-linecap="round"/>
+            <path d="M-14 60 h12 M12 57 l10 -4" stroke="#c9d1dc" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <g transform="translate(146 82) scale(.9)">
+            <circle cx="0" cy="0" r="7" fill="#f3d9bf"/><path d="M-7 -1 Q0 -13 7 -1Z" fill="#a8423a"/><circle cx="0" cy="-11" r="2.4" fill="#f8f4ea"/>
+            <path d="M-6 5 Q-16 2 -12 16" stroke="#d9a441" stroke-width="3" fill="none"/>
+            <path d="M-8 9 L8 9 L14 38 L-14 38Z" fill="#3f6b53"/>
+            <path d="M-8 14 L-24 18 M8 14 L20 24" stroke="#3f6b53" stroke-width="4" stroke-linecap="round"/>
+            <path d="M-5 38 L-14 56 M5 38 L6 58" stroke="#2e2e36" stroke-width="4.4" stroke-linecap="round"/>
+            <path d="M-20 57 l10 3 M0 60 h12" stroke="#c9d1dc" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <path d="M30 136 q30 8 60 -2 q30 -8 60 4" stroke="#fff" stroke-width="1" fill="none" stroke-dasharray="2 3" opacity=".9"/>
+        </g>
+        <g class="sc-dots"></g>
       </svg>
     <div class="advent">
       <svg viewBox="0 0 200 112" aria-hidden="true">
@@ -1457,6 +1542,22 @@
   function activeFilterCount(){ return [isArchive(),!!fPerson.value,!!fStatus.value,!!fGiver.value].filter(Boolean).length; }
   function updateFab(){ const n=activeFilterCount(), b=$('#fabBadge'); b.hidden=!n; b.textContent=n; }
   new IntersectionObserver(([en])=>{ $('#fab').hidden=en.isIntersecting; },{threshold:0}).observe(document.querySelector('.hero'));
+
+  // ===================== Váltakozó jelenetek =====================
+  // Mikulás → Betlehem → Hóember → Korcsolyázás, 12 mp-enként; koppintásra azonnal a következő.
+  // Háttérben nem vált (nem fogyaszt), és a sorrendet megjegyzi, így újranyitáskor a következő jön.
+  (function rotateScenes(){
+    const svg=document.querySelector('.scene'); if(!svg) return;
+    const sc=[...svg.querySelectorAll('.sc')]; if(sc.length<2) return;
+    let i=(+(ls.get('xmasGift.scene')||0)+1)%sc.length;
+    const dots=svg.querySelector('.sc-dots');
+    const show=k=>{ i=(k+sc.length)%sc.length; sc.forEach((g,j)=>g.classList.toggle('on',j===i));
+      dots.innerHTML=sc.map((_,j)=>`<circle cx="${126-(sc.length-1)*5+j*10}" cy="170" r="2.6" fill="${j===i?'#ffe6a0':'rgba(255,255,255,.45)'}"/>`).join('');
+      ls.set('xmasGift.scene',i); };
+    show(i);
+    setInterval(()=>{ if(!document.hidden) show(i+1); },12000);
+    svg.addEventListener('click',()=>show(i+1));
+  })();
 
   // ===================== Havazás =====================
   (function snow(){
