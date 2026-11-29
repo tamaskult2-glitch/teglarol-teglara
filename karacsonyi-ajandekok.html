@@ -79,6 +79,10 @@
   .s-megveve{background:#dcefe4;color:var(--green)}
   .s-becsomagolva{background:#e1e8f7;color:#2c4a86}
   .s-atadva{background:#ece1f3;color:#5e3780}
+  .sect{margin:4px 0 8px;font-size:1rem}
+  .filter-note{font-size:.8rem;color:var(--muted);margin:-6px 0 10px}
+  tr.click{cursor:pointer} tr.click:hover td{background:#faf8f4} tr.sel td{background:#eef5f0}
+  .giver{font-size:.82rem;color:var(--muted)}
   .empty{padding:18px;color:var(--muted);font-size:.9rem}
   .banner{background:#fff7e6;border:1px solid #f0d9a8;border-radius:12px;padding:10px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.9rem}
 
@@ -129,6 +133,7 @@
   <div class="toolbar">
     <button class="primary" data-act="addPerson">+ Személy</button>
     <select id="filterStatus" style="width:auto"><option value="">Minden állapot</option></select>
+    <select id="filterGiver" style="width:auto" title="Kitől kapja"><option value="">Mindenkitől</option></select>
     <span class="spacer"></span>
     <button data-act="export" title="Biztonsági mentés fájlba">⬇ Export</button>
     <button data-act="import" title="Betöltés fájlból">⬆ Import</button>
@@ -143,6 +148,8 @@
 
   <section class="summary" id="stats"></section>
   <div class="table-wrap"><table id="sumTable"></table></div>
+  <h3 class="sect">🎅 Ki mennyiért vásárol</h3>
+  <div class="table-wrap"><table id="giverTable"></table></div>
   <section id="persons"></section>
 </main>
 
@@ -169,6 +176,7 @@
       <div class="field"><label>Ár (Ft)</label><input name="price" type="text" inputmode="numeric"></div>
       <div class="field"><label>Állapot</label><select name="status" id="giftStatus"></select></div>
     </div>
+    <div class="field"><label>Kitől kapja (ajándékozó) *</label><input name="giver" list="giverList" maxlength="40" placeholder="pl. Tamás, Anya, Közös"><datalist id="giverList"></datalist><div class="hint">Korábbi nevek felkínálva – így nem lesz két külön „Anya” és „anya”.</div></div>
     <div class="field"><label>Link (webshop)</label><input name="link" type="url" placeholder="https://..."></div>
     <div class="field">
       <label>Kép URL</label><input name="image" type="url" placeholder="https://.../kep.jpg">
@@ -361,14 +369,57 @@
     $('#giftStatus').insertAdjacentHTML('beforeend',`<option value="${s.id}">${s.label}</option>`);
   });
   fStatus.onchange=render;
+  const fGiver=$('#filterGiver');
+  fGiver.onchange=render;
+  const NONE='__none';
+  const giverOf=g=>(g.giver||'').trim();
+  // Az összes eddigi ajándékozó (kanonikus írásmód: az első előfordulás)
+  function allGivers(){
+    const m=new Map();
+    persons.forEach(p=>p.gifts.forEach(g=>{ const n=giverOf(g); if(n&&!m.has(n.toLowerCase())) m.set(n.toLowerCase(),n); }));
+    return [...m.values()].sort((a,b)=>a.localeCompare(b,'hu'));
+  }
+  const canonGiver=n=>{ n=n.trim().replace(/\s+/g,' '); return allGivers().find(x=>x.toLowerCase()===n.toLowerCase())||n; };
+  const giverMatch=g=>{ const v=fGiver.value; if(!v) return true; const n=giverOf(g); return v===NONE?!n:n.toLowerCase()===v.toLowerCase(); };
+  function syncGiverUi(){
+    const gv=allGivers(), cur=fGiver.value, hasNone=persons.some(p=>p.gifts.some(g=>!giverOf(g)));
+    fGiver.innerHTML='<option value="">Mindenkitől</option>'+gv.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+(hasNone?`<option value="${NONE}">(nincs megadva)</option>`:'');
+    fGiver.value=[...fGiver.options].some(o=>o.value===cur)?cur:'';
+    $('#giverList').innerHTML=gv.map(n=>`<option value="${esc(n)}">`).join('');
+  }
 
   function totals(p){
-    const planned=p.gifts.reduce((a,g)=>a+(+g.price||0),0);
-    const done=p.gifts.filter(g=>COMMITTED.has(g.status));
-    return {planned, committed:done.reduce((a,g)=>a+(+g.price||0),0), done:done.length, count:p.gifts.length, budget:+p.budget||0};
+    const gs=p.gifts.filter(giverMatch);
+    const planned=gs.reduce((a,g)=>a+(+g.price||0),0);
+    const done=gs.filter(g=>COMMITTED.has(g.status));
+    return {planned, committed:done.reduce((a,g)=>a+(+g.price||0),0), done:done.length, count:gs.length, budget:+p.budget||0};
+  }
+
+  function renderGivers(){
+    const m=new Map();
+    persons.forEach(p=>p.gifts.forEach(g=>{
+      const n=giverOf(g)||'', k=n.toLowerCase()||NONE;
+      if(!m.has(k)) m.set(k,{key:n?n:NONE,name:n||'(nincs megadva)',count:0,done:0,planned:0,committed:0,to:new Set()});
+      const r=m.get(k), pr=+g.price||0;
+      r.count++; r.planned+=pr; r.to.add(p.name);
+      if(COMMITTED.has(g.status)){ r.done++; r.committed+=pr; }
+    }));
+    const rows=[...m.values()].sort((a,b)=>b.planned-a.planned);
+    const tot=rows.reduce((a,r)=>a+r.planned,0);
+    if(!rows.length){ $('#giverTable').innerHTML='<tbody><tr><td class="empty">Még nincs ajándék.</td></tr></tbody>'; return; }
+    $('#giverTable').innerHTML=`
+      <thead><tr><th>Ajándékozó</th><th class="num">Ajándék</th><th class="num">Kész</th><th class="num">Tervezett</th><th class="num">Elköltve</th><th class="num">Arány</th><th>Kinek</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr class="click ${fGiver.value.toLowerCase()===String(r.key).toLowerCase()?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
+        <td><b>${esc(r.name)}</b></td><td class="num">${r.count}</td><td class="num">${r.done}/${r.count}</td>
+        <td class="num">${fmt(r.planned)}</td><td class="num">${fmt(r.committed)}</td>
+        <td class="num">${tot?Math.round(r.planned/tot*100):0}%</td>
+        <td style="white-space:normal">${[...r.to].map(esc).join(', ')}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Összesen</td><td class="num">${rows.reduce((a,r)=>a+r.count,0)}</td><td class="num">${rows.reduce((a,r)=>a+r.done,0)}/${rows.reduce((a,r)=>a+r.count,0)}</td>
+        <td class="num">${fmt(tot)}</td><td class="num">${fmt(rows.reduce((a,r)=>a+r.committed,0))}</td><td class="num">100%</td><td></td></tr></tfoot>`;
   }
 
   function render(){
+    syncGiverUi(); renderGivers();
     let planned=0,committed=0,budget=0,count=0,done=0,over=0;
     persons.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
     $('#stats').innerHTML=[
@@ -394,9 +445,12 @@
     }
 
     const filter=fStatus.value;
+    const gSel=fGiver.value, gName=gSel===NONE?'(nincs megadva)':gSel;
+    document.querySelectorAll('.filter-note').forEach(x=>x.remove());
+    if(gSel) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">Szűrés: <b>${esc(gName)}</b> ajándékai · <a href="#" data-act="clearGiver">szűrés törlése</a></div>`);
     $('#persons').innerHTML=persons.map((p,idx)=>{
       const t=totals(p), isOver=t.budget&&t.planned>t.budget;
-      const gifts=p.gifts.filter(g=>!filter||g.status===filter);
+      const gifts=p.gifts.filter(g=>(!filter||g.status===filter)&&giverMatch(g));
       const gh=gifts.length?gifts.map(g=>{
         const img=safeUrl(g.image), link=safeUrl(g.link), st=STATUSES.find(s=>s.id===g.status)||STATUSES[0];
         return `<div class="gift">
@@ -404,6 +458,7 @@
           <div class="body">
             <div class="title">${esc(g.title)}</div>
             <div class="price">${g.price!==''&&g.price!=null?fmt(g.price):'<span style="color:var(--muted);font-weight:400">ár nincs megadva</span>'}</div>
+            <div class="giver">🎅 ${giverOf(g)?esc(giverOf(g)):'<i>ajándékozó nincs megadva</i>'}</div>
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
@@ -465,10 +520,10 @@
     if(gid){
       const g=findP(pid).gifts.find(x=>x.id===gid);
       f.title.value=g.title||''; f.price.value=g.price===''||g.price==null?'':g.price; f.status.value=g.status||'otlet';
-      f.link.value=g.link||''; f.note.value=g.note||'';
+      f.link.value=g.link||''; f.note.value=g.note||''; f.giver.value=g.giver||'';
       if((g.image||'').startsWith('data:')) pendingImg=g.image; else f.image.value=g.image||'';
       setPreview(g.image);
-    }else{ f.status.value='otlet'; setPreview(''); }
+    }else{ f.status.value='otlet'; setPreview(''); if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
     $('#giftDlg').showModal(); f.title.focus();
   }
   $('#giftForm').image.addEventListener('input',e=>{ if(e.target.value){ pendingImg=null; $('#imgFile').value=''; } setPreview(e.target.value||pendingImg); });
@@ -486,12 +541,14 @@
   $('#giftForm').addEventListener('submit',e=>{
     e.preventDefault();
     const f=e.target, err=$('#giftErr'), title=f.title.value.trim(), price=parseNum(f.price.value), link=f.link.value.trim(), image=f.image.value.trim();
+    const giver=canonGiver(f.giver.value);
     err.textContent=!title?'A megnevezés kötelező.'
+      :!giver?'Add meg, kitől kapja.'
       :(Number.isNaN(price)||price<0)?'Az ár csak nem negatív szám lehet.'
       :(link&&!/^https?:\/\//i.test(link))?'A link http:// vagy https:// kezdetű legyen.'
       :(image&&!/^https?:\/\//i.test(image))?'A kép URL http:// vagy https:// kezdetű legyen.':'';
     if(err.textContent) return;
-    const data={title,price,status:f.status.value,link,image:image||pendingImg||'',note:f.note.value.trim()};
+    const data={title,price,giver,status:f.status.value,link,image:image||pendingImg||'',note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
     const {pid,gid}=gctx;
     if(gid){ const old=findP(pid).gifts.find(x=>x.id===gid);
@@ -506,7 +563,7 @@
       const p=list[i], gifts={};
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
-        gifts[g.id||uid()]=await enc({title:g.title||'',price:g.price??'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',created:g.created||Date.now()+j}); }
+        gifts[g.id||uid()]=await enc({title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',created:g.created||Date.now()+j}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts};
     }
     return out;
@@ -547,6 +604,8 @@
     const b=e.target.closest('[data-act]'); if(!b) return;
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
+      case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
+      case 'clearGiver': e.preventDefault(); fGiver.value=''; render(); break;
       case 'logout': if(confirm('Kilépsz? Ezen az eszközön újra meg kell adni a kódot.')) logout(); break;
       case 'addPerson': openPerson(); break;
       case 'editPerson': openPerson(pid); break;
