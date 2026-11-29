@@ -25,7 +25,7 @@
     padding:16px;margin-bottom:16px;border-radius:var(--radius);
     background:radial-gradient(120% 90% at 85% 100%,#35594f 0%,#203c37 55%,#16292a 100%);
     box-shadow:inset 0 0 0 1px rgba(201,151,43,.45),inset 0 0 0 5px rgba(0,0,0,.08),inset 0 0 0 6px rgba(201,151,43,.25)}
-  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay;
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.04;
     background-image:repeating-radial-gradient(circle at 30% 40%,#fff 0 1px,transparent 1px 3px)}
   .hero-left{position:relative;z-index:2;display:flex;flex-direction:column;gap:12px;align-items:flex-start;min-width:0}
   .hero-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -38,7 +38,9 @@
   .tree .lights circle{animation:twinkle 2.4s ease-in-out infinite}
   .tree .lights circle:nth-child(2n){animation-delay:.8s}.tree .lights circle:nth-child(3n){animation-delay:1.6s}
   @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
-  .snow{position:absolute;inset:0;z-index:1;pointer-events:none}
+  .snow{position:absolute;inset:0;z-index:1;pointer-events:none;contain:strict}
+  .snow i{will-change:transform}
+  .paused .snow i,.paused .tree .lights circle{animation-play-state:paused}
   @media (max-width:520px){.hero{padding:12px;gap:6px}.hero-actions button{padding:6px 10px;font-size:.9rem}.hero-actions{gap:6px}}
   .snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.85;animation:fall linear infinite}
   @keyframes fall{to{transform:translate(var(--dx,0),calc(var(--h,400px) + 20px))}}
@@ -372,12 +374,23 @@
   }
   const meta = p => ({name:p.name, budget:p.budget, order:p.order, created:p.created});
 
-  async function load(){
-    let raw, offline=false;
-    try{ raw=await fb('GET'); ls.set(LS_CACHE, JSON.stringify(raw)); }
-    catch(_){ offline=true; try{ raw=JSON.parse(ls.get(LS_CACHE)); }catch(__){ raw=null; } }
+  // Egyszerre csak egy betöltés fut; a közben érkező kérések egyetlen utólagos betöltéssé olvadnak össze.
+  // Újrarajzolás CSAK akkor, ha az adat ténylegesen változott → nincs fölösleges villogás.
+  let loading=null, again=false, lastSig=null;
+  function load(){
+    if(loading){ again=true; return loading; }
+    loading=(async()=>{ try{ do{ again=false; await loadOnce(); }while(again); } finally{ loading=null; } })();
+    return loading;
+  }
+  async function loadOnce(){
+    let raw, offline=false, txt;
+    try{ raw=await fb('GET'); txt=JSON.stringify(raw); ls.set(LS_CACHE, txt); }
+    catch(_){ offline=true; txt=ls.get(LS_CACHE); try{ raw=JSON.parse(txt); }catch(__){ raw=null; } }
+    if(!KEY) return;                                   // közben kiléptek
+    if(txt===lastSig){ setSync(offline?'offline':'ok'); return; }
     const {list,bad}=await decryptTree(raw);
-    persons=list;
+    if(!KEY) return;
+    lastSig=txt; persons=list;
     setSync(offline?'offline':bad?'corrupt':'ok');
     render();
   }
@@ -389,12 +402,18 @@
     try{
       es=new EventSource(url());
       es.addEventListener('put',reload); es.addEventListener('patch',reload);
-      es.onerror=()=>setSync('offline');
+      es.onerror=()=>{ if(es&&es.readyState===2) setSync('offline'); };   // csak végleges bontásnál
     }catch(_){}
     pollT=setInterval(()=>{ if(!busy&&document.visibilityState==='visible') load(); },45000);
   }
   function stopLive(){ if(es){es.close(); es=null;} clearInterval(pollT); }
-  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&KEY) load(); });
+  // Háttérbe tett böngésző: kapcsolat és animációk leállítva; visszatéréskor tiszta újraindítás.
+  const root=document.documentElement;
+  function sleepMode(){ stopLive(); root.classList.add('paused'); }
+  function wake(){ root.classList.remove('paused'); if(KEY){ startLive(); load(); } }
+  document.addEventListener('visibilitychange',()=>{ document.hidden?sleepMode():wake(); });
+  window.addEventListener('pagehide',sleepMode);
+  window.addEventListener('pageshow',e=>{ if(e.persisted) wake(); });
 
   // Siker csak Firebase-ack után
   async function write(fn,{btn,errEl,dlg}={}){
@@ -434,7 +453,7 @@
     btn.disabled=false;
   });
   function logout(){
-    stopLive(); KEY=null; DATA_PATH=null; persons=[];
+    stopLive(); KEY=null; DATA_PATH=null; persons=[]; lastSig=null;
     ss.del(SS_CODE); ls.del(LS_CODE); ls.del(LS_CACHE);
     $('#persons').innerHTML=''; $('#sumTable').innerHTML=''; $('#stats').innerHTML='';
     document.body.classList.add('locked'); $('#gate').hidden=false; $('#gateForm').code.focus();
