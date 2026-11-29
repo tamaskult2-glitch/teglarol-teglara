@@ -20,14 +20,29 @@
   .sync.err{background:#f6dede;color:var(--red)}
   header button{background:rgba(255,255,255,.15);border-color:transparent;color:#fff;font-size:.8rem;padding:4px 10px}
   main{max-width:1200px;margin:0 auto;padding:16px}
-  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-  .toolbar .spacer{flex:1}
-  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
-  .flt{display:flex;flex-direction:column;gap:2px;margin:0}
-  .flt span{font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px;padding-left:2px}
-  .flt select{width:auto;min-width:130px}
-  .flt select.on{border-color:var(--green);background:#eef5f0;font-weight:600}
-  .toolbar{align-items:flex-end}
+  /* Fejléc-panel: szűrők balra, vintage fenyő havazással jobbra */
+  .hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;
+    padding:16px;margin-bottom:16px;border-radius:var(--radius);
+    background:radial-gradient(120% 90% at 85% 100%,#35594f 0%,#203c37 55%,#16292a 100%);
+    box-shadow:inset 0 0 0 1px rgba(201,151,43,.45),inset 0 0 0 5px rgba(0,0,0,.08),inset 0 0 0 6px rgba(201,151,43,.25)}
+  .hero::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;mix-blend-mode:overlay;
+    background-image:repeating-radial-gradient(circle at 30% 40%,#fff 0 1px,transparent 1px 3px)}
+  .hero-left{position:relative;z-index:2;display:flex;flex-direction:column;gap:12px;align-items:flex-start;min-width:0}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:8px}
+  .filters{display:flex;flex-direction:column;gap:8px;align-items:stretch;width:min(240px,100%)}
+  .flt{display:flex;flex-direction:column;gap:3px;margin:0}
+  .flt span{font-size:.72rem;color:#efe3c8;font-weight:600;text-transform:uppercase;letter-spacing:.4px;padding-left:2px}
+  .flt select{width:100%}
+  .flt select.on{border-color:var(--gold);background:#fff6df;font-weight:600;box-shadow:0 0 0 2px rgba(201,151,43,.35)}
+  .tree{position:relative;z-index:0;width:clamp(120px,34vw,240px);height:auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+  .tree .lights circle{animation:twinkle 2.4s ease-in-out infinite}
+  .tree .lights circle:nth-child(2n){animation-delay:.8s}.tree .lights circle:nth-child(3n){animation-delay:1.6s}
+  @keyframes twinkle{0%,100%{opacity:1}50%{opacity:.25}}
+  .snow{position:absolute;inset:0;z-index:1;pointer-events:none}
+  @media (max-width:520px){.hero{padding:12px;gap:6px}.hero-actions button{padding:6px 10px;font-size:.9rem}.hero-actions{gap:6px}}
+  .snow i{position:absolute;top:-10px;border-radius:50%;background:#fff;opacity:.85;animation:fall linear infinite}
+  @keyframes fall{to{transform:translate(var(--dx,0),calc(var(--h,400px) + 20px))}}
+  @media (prefers-reduced-motion:reduce){.snow i,.tree .lights circle{animation:none}.snow{display:none}}
   button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer}
   button:hover{border-color:#bdb5a8}
   button:disabled{opacity:.55;cursor:wait}
@@ -114,7 +129,7 @@
   #toast.show{opacity:1}
   @media (max-width:520px){.grid2{grid-template-columns:1fr}}
   @media print{
-    .toolbar,button,.banner,.sync{display:none!important}
+    .hero,button,.banner,.sync{display:none!important}
     body{background:#fff}
     .person{break-inside:avoid}
   }
@@ -142,19 +157,67 @@
 </header>
 
 <main>
-  <div class="toolbar">
-    <button class="primary" data-act="addPerson">+ Személy</button>
-    <div class="filters">
-      <label class="flt"><span>🎁 Ki kapja</span><select id="filterPerson"><option value="">Mindenki</option></select></label>
-      <label class="flt"><span>📦 Állapot</span><select id="filterStatus"><option value="">Minden állapot</option></select></label>
-      <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
+  <section class="hero">
+    <div class="snow" aria-hidden="true"></div>
+    <div class="hero-left">
+      <div class="hero-actions">
+        <button class="primary" data-act="addPerson">+ Személy</button>
+        <button data-act="export" title="Biztonsági mentés fájlba">⬇ Export</button>
+        <button data-act="import" title="Betöltés fájlból">⬆ Import</button>
+        <input type="file" id="importFile" accept="application/json" hidden>
+        <button data-act="print" title="Nyomtatás">🖨</button>
+      </div>
+      <div class="filters">
+        <label class="flt"><span>🎁 Ki kapja</span><select id="filterPerson"><option value="">Mindenki</option></select></label>
+        <label class="flt"><span>📦 Állapot</span><select id="filterStatus"><option value="">Minden állapot</option></select></label>
+        <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
+      </div>
     </div>
-    <span class="spacer"></span>
-    <button data-act="export" title="Biztonsági mentés fájlba">⬇ Export</button>
-    <button data-act="import" title="Betöltés fájlból">⬆ Import</button>
-    <input type="file" id="importFile" accept="application/json" hidden>
-    <button data-act="print">🖨</button>
-  </div>
+    <svg class="tree" viewBox="0 0 200 270" aria-hidden="true">
+      <defs>
+        <linearGradient id="tg" x1="0" x2="1"><stop offset="0" stop-color="#1f4a35"/><stop offset=".55" stop-color="#2f6a4a"/><stop offset="1" stop-color="#1a3f2d"/></linearGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+        <radialGradient id="orn" cx=".35" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- hó a talajon -->
+      <ellipse cx="100" cy="258" rx="92" ry="10" fill="#f4efe4" opacity=".95"/>
+      <!-- vödör -->
+      <path d="M78 226h44l-5 28H83z" fill="#a8423a"/>
+      <path d="M80 233h40M81.5 241h37M83 249h34" stroke="#f1e6cf" stroke-width="2.2" opacity=".85"/>
+      <rect x="75" y="222" width="50" height="7" rx="2" fill="#c9972b"/>
+      <rect x="94" y="208" width="12" height="16" fill="#5a3b26"/>
+      <!-- fa szintek (csipkézett ágak) -->
+      <path d="M100 118 L170 212 Q160 206 150 213 Q140 206 130 213 Q120 206 110 213 Q100 206 90 213 Q80 206 70 213 Q60 206 50 213 Q40 206 30 212 Z" fill="url(#tg)"/>
+      <path d="M100 76 L152 156 Q143 150 135 157 Q126 150 117 157 Q108 150 100 157 Q92 150 83 157 Q74 150 65 157 Q57 150 48 156 Z" fill="url(#tg)"/>
+      <path d="M100 36 L134 102 Q126 97 118 103 Q109 97 100 103 Q91 97 82 103 Q74 97 66 102 Z" fill="url(#tg)"/>
+      <!-- hó az ágvégeken -->
+      <g fill="#f8f4ea" opacity=".9">
+        <path d="M30 212q10-5 20 1q-10 1-20-1z"/><path d="M90 213q10-6 20 0q-10 2-20 0z"/><path d="M150 213q10-6 20-1q-10 3-20 1z"/>
+        <path d="M48 156q9-5 17 1q-8 1-17-1z"/><path d="M117 157q9-6 18 0q-9 2-18 0z"/>
+        <path d="M66 102q8-5 16 1q-8 1-16-1z"/><path d="M118 103q8-6 16-1q-8 2-16 1z"/>
+      </g>
+      <!-- girlandok -->
+      <g fill="none" stroke="#d8b25a" stroke-width="1.6" stroke-dasharray="1 3.2" stroke-linecap="round">
+        <path d="M74 92 Q100 108 128 90"/><path d="M58 140 Q100 166 144 138"/><path d="M40 196 Q100 226 162 194"/>
+      </g>
+      <!-- díszgömbök -->
+      <g>
+        <circle cx="88" cy="96" r="5.5" fill="#b8463f"/><circle cx="118" cy="88" r="4.5" fill="#d4a64a"/>
+        <circle cx="72" cy="140" r="6" fill="#4f8a8b"/><circle cx="104" cy="150" r="6.5" fill="#b8463f"/><circle cx="134" cy="138" r="5" fill="#e9dcc0"/>
+        <circle cx="54" cy="194" r="6.5" fill="#d4a64a"/><circle cx="86" cy="206" r="7" fill="#4f8a8b"/><circle cx="120" cy="204" r="6.5" fill="#e9dcc0"/><circle cx="150" cy="192" r="6" fill="#b8463f"/>
+        <g fill="url(#orn)"><circle cx="88" cy="96" r="5.5"/><circle cx="118" cy="88" r="4.5"/><circle cx="72" cy="140" r="6"/><circle cx="104" cy="150" r="6.5"/><circle cx="134" cy="138" r="5"/><circle cx="54" cy="194" r="6.5"/><circle cx="86" cy="206" r="7"/><circle cx="120" cy="204" r="6.5"/><circle cx="150" cy="192" r="6"/></g>
+      </g>
+      <!-- gyertyafények -->
+      <g class="lights" fill="#ffe3a0">
+        <circle cx="100" cy="70" r="1.8"/><circle cx="80" cy="118" r="1.8"/><circle cx="122" cy="116" r="1.8"/>
+        <circle cx="62" cy="170" r="1.8"/><circle cx="96" cy="178" r="1.8"/><circle cx="138" cy="168" r="1.8"/>
+        <circle cx="70" cy="226" r="0"/><circle cx="40" cy="205" r="1.8"/><circle cx="104" cy="196" r="1.8"/><circle cx="160" cy="206" r="1.8"/>
+      </g>
+      <!-- csillag -->
+      <circle cx="100" cy="30" r="20" fill="url(#glow)"/>
+      <path d="M100 16l4 9.5 10 .8-7.6 6.6 2.4 9.8L100 37.5l-8.8 5.2 2.4-9.8-7.6-6.6 10-.8z" fill="#e3b54d" stroke="#a87b1f" stroke-width=".8"/>
+    </svg>
+  </section>
 
   <div id="migrateBanner" class="banner" hidden>
     <span id="migrateText"></span>
@@ -675,6 +738,21 @@
         break; }
     }
   });
+
+  // ===================== Havazás =====================
+  (function snow(){
+    const box=document.querySelector('.hero .snow'); if(!box) return;
+    const n=window.innerWidth<600?28:46;
+    for(let i=0;i<n;i++){
+      const f=document.createElement('i'), sz=1.5+Math.random()*3.5;
+      f.style.cssText=`left:${Math.random()*100}%;width:${sz}px;height:${sz}px;opacity:${.45+Math.random()*.5};`+
+        `animation-duration:${6+Math.random()*9}s;animation-delay:${-Math.random()*15}s;--dx:${(Math.random()*40-20).toFixed(0)}px`;
+      box.appendChild(f);
+    }
+    const setH=()=>box.style.setProperty('--h',box.offsetHeight+'px'); setH();
+    window.addEventListener('resize',setH);
+    new ResizeObserver(setH).observe(box);
+  })();
 
   // ===================== Indítás =====================
   const saved=ss.get(SS_CODE)||ls.get(LS_CODE);
