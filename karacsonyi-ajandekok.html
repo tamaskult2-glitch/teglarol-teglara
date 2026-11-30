@@ -277,6 +277,33 @@
   .eday-f .sp{flex:1}
   .elf-jump{position:sticky;top:0;z-index:5}
   #tabElf{padding-bottom:30px}
+  /* Mesekönyv */
+  #book{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
+    background:radial-gradient(1.4px 1.4px at 20px 30px,#fff 98%,transparent) 0 0/170px 140px,radial-gradient(1px 1px at 90px 80px,#dfe8ff 98%,transparent) 0 0/230px 190px,linear-gradient(180deg,#0a1633,#1d3f7d)}
+  .bk-top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#f4ecd8}
+  .bk-top .bk-title{flex:1;text-align:center;font-family:Georgia,serif;font-size:1rem}
+  .bk-top button,.bk-nav button{background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:999px;min-width:44px;min-height:44px;font-size:1.1rem}
+  .bk-top button.on{background:#e3b54d;color:#1f2421}
+  .bk-stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px 12px}
+  .bk-page{width:100%;max-width:560px;max-height:100%;overflow:auto;background:#fffaf0;border-radius:14px;padding:18px 20px 22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 1px #e9d9b4,inset 0 0 0 7px #fffaf0,inset 0 0 0 8px #d9a441;animation:bkIn .35s ease}
+  @keyframes bkIn{from{opacity:0;transform:translateX(var(--dx,24px))}to{opacity:1;transform:none}}
+  .bk-pic{width:100%;aspect-ratio:4/3;border-radius:10px;object-fit:cover;display:block;filter:sepia(.15) saturate(.95);background:#f1ede6}
+  .bk-ill{width:100%;aspect-ratio:4/3;border-radius:10px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#fff6df,#efe0bd);position:relative;overflow:hidden}
+  .bk-ill .emo{font-size:5.2rem;filter:drop-shadow(0 4px 6px rgba(0,0,0,.2))}
+  .bk-ill svg{position:absolute;bottom:6px;width:34%;height:auto}
+  .bk-ill svg.l{left:6px}.bk-ill svg.r{right:6px;transform:scaleX(-1)}
+  .bk-day{margin:14px 0 4px;font-size:.78rem;letter-spacing:.6px;text-transform:uppercase;color:#a8423a;font-weight:700}
+  .bk-h{margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:1.35rem;color:#2e2a24}
+  .bk-t{font-family:Georgia,'Times New Roman',serif;font-size:1.12rem;line-height:1.65;color:#2e2a24;white-space:pre-wrap}
+  .bk-t:first-letter{font-size:2.4em;float:left;line-height:.9;margin:4px 6px 0 0;color:#a8423a}
+  .bk-t.nocap:first-letter{font-size:inherit;float:none;margin:0;color:inherit}
+  .bk-q{margin-top:10px;padding:8px 12px;border-left:3px solid #d9a441;background:#fff3d6;font-style:italic;font-family:Georgia,serif;color:#5b4a2a}
+  .bk-cover{text-align:center}
+  .bk-cover h1{font-family:Georgia,serif;font-size:1.7rem;margin:10px 0 4px;color:#7a2f2a}
+  .bk-cover p{font-family:Georgia,serif;color:#5b544a;margin:0}
+  .bk-nav{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 12px calc(12px + env(safe-area-inset-bottom));color:#f4ecd8;font-family:Georgia,serif}
+  .elf-hero .bookbtn{margin-top:12px;background:#fff6df;border-color:#e3b54d;color:#5b3a12;font-weight:700}
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
   #toast.show{opacity:1}
   @media (max-width:520px){.grid2{grid-template-columns:1fr}}
@@ -757,6 +784,20 @@
   </div>
 </dialog>
 
+<div id="book" hidden role="dialog" aria-label="Mesekönyv">
+  <div class="bk-top">
+    <button type="button" data-act="bookClose" aria-label="Bezárás">✕</button>
+    <span class="bk-title">📖 Elfie és Csipi kalandjai</span>
+    <button type="button" data-act="bookRead" id="bkRead" aria-label="Felolvasás">🔊</button>
+  </div>
+  <div class="bk-stage" id="bkStage"></div>
+  <div class="bk-nav">
+    <button type="button" data-act="bookPrev" aria-label="Előző oldal">‹</button>
+    <span id="bkPg"></span>
+    <button type="button" data-act="bookNext" aria-label="Következő oldal">›</button>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -929,6 +970,7 @@
     ss.set(SS_CODE,code); if(remember) ls.set(LS_CODE,code);
     document.body.classList.remove('locked'); $('#gate').hidden=true;
     setSync('loading'); await load(); startLive(); checkMigration();
+    if(location.hash==='#mesekonyv'){ setTab('elf'); openBook(); }
     return true;
   }
   $('#gateForm').addEventListener('submit',async e=>{
@@ -1336,6 +1378,11 @@
       case 'clearElfImg': setElfPreview(''); break;
       case 'lgWho': { const c=lgCurrent(); if(c) lgDraft[c.day.key]=$('#lgPraise').value; lgWho=+b.dataset.v; renderElf(); break; }
       case 'lgChip': lgAddChip(+b.dataset.v); break;
+      case 'bookOpen': openBook(); break;
+      case 'bookClose': closeBook(); break;
+      case 'bookPrev': bookGo(-1); break;
+      case 'bookNext': bookGo(1); break;
+      case 'bookRead': toggleSpeak(); break;
       case 'lgSave': lgSave(b); break;
       case 'lgCopy': { const t=$('#lgPrev').textContent; try{ await navigator.clipboard.writeText(t); toast('✔ Levél vágólapra másolva'); }catch(_){ prompt('Másold ki:',t); } break; }
       case 'lgPdf': lgPdf(b); break;
@@ -1762,6 +1809,7 @@
         <h2>🧝 ${ELVES} – ${KIDS.join(' és ')} figyelői</h2>
         <p>${left>0?`Még <b>${left}</b> nap Szentestéig. Minden reggel új helyen bújnak meg!`:'Ma van Szenteste – Elfie és Csipi hazaindul az Északi-sarkra. 🎄'}</p>
         <div class="meter">${kidMeter}</div>
+        <button type="button" class="bookbtn" data-act="bookOpen">📖 Mesekönyv olvasása</button>
       </section>
       ${next?`<section class="elf-next"><h3>🌙 Ma este készítsd elő – ${elfDate(next.md).toLocaleDateString('hu-HU',{month:'long',day:'numeric'})} reggelre</h3>
         <div>📍 <b>${esc(next.hely)}</b></div><div>😈 ${esc(next.csiny)}</div>
@@ -1884,7 +1932,117 @@
     ls.set('xmasGift.tab',t);
     if(t==='elf'){ elfScrolled=false; renderElf(); }
   }
-  setTab(location.hash==='#manok'?'elf':(ls.get('xmasGift.tab')||'gifts'));
+  setTab((location.hash==='#manok'||location.hash==='#mesekonyv')?'elf':(ls.get('xmasGift.tab')||'gifts'));
+
+  // ===================== Mesekönyv =====================
+  // Élő könyv: minden megtörtént nap egy oldal (fotó vagy illusztráció + mesélhető szöveg).
+  // Ha a nap tervét átírtad, a szöveg a tényleges eseményekből áll össze – sosem mesél olyat, ami nem történt meg.
+  const STORY={
+    '11-29':['🚪','Egyszer volt, hol nem volt, egy hideg novemberi délutánon, amikor Luci és Lóri éppen szép álmokat álmodott, a polcon kinyílt egy apró piros ajtó. Két manó lépett ki rajta, egyenesen az Északi-sarkról: a piros ruhás Elfie és a fekete sapkás Csipi. Amikor a gyerekek felébredtek és meglátták őket, szaloncukrot adtak nekik üdvözlésül – a manók pedig boldogan szorongatták az ajándékot. Levelet is hoztak, benne a legfontosabb szabállyal: manót megérinteni tilos, különben elszáll belőle a karácsonyi varázserő.'],
+    '11-30':['☕','Az első reggelen különös illat terjengett a konyhában. Elfie és Csipi két csésze kávét főzött magának – a hosszú út után a manóknak is kell egy kis erő! Mellettük ott várt az első reggeli levél, és benne az első manóküldetés.'],
+    '12-01':['🥚','Másnap reggel a hűtő mögül kuncogás hallatszott. A tojások mosolyogtak! Elfie és Csipi filccel vicces arcokat rajzolt rájuk, az egyikre még apró manósapkát is húztak.'],
+    '12-02':['🧻','Hópelyhek a fürdőszobában? Dehogy! Csak a két huncut manó szórta szét a WC-papírt, a gurigákból pedig kis hóembert építettek.'],
+    '12-03':['🎓','A nappaliban iskola nyílt: a plüssök szép sorban ültek, Elfie és Csipi pedig tanítóskodott. A táblán egy rejtvény várt – vajon ki tudja megoldani?'],
+    '12-04':['🍬','A konyhai tálcán porcukorhó esett, benne egy apró hóangyal lapult, mellette pici manólábnyomok.'],
+    '12-05':['👢','Mikulás előtti este nagy volt a felfordulás az előszobában: a manók összecserélték a cipőfűzőket! De nemcsak csínyre jöttek – cipőkrémmel és ronggyal vártak, hogy a csizmák csillogva várják a Mikulást.'],
+    '12-06':['🎅','Reggelre megérkezett a Mikulás! Az ablakpárkányon ott ült Elfie és Csipi a csomag mellett, kezükben egy virgáccsal, és nagyon kuncogtak. De a csomagba nem nyúltak, becsületszavukra! Este meggyúlt a második adventi gyertya.'],
+    '12-07':['🧦','A szobanövény karácsonyfának öltözött – zoknikkal! Ki más lehetett, mint a két manó?'],
+    '12-08':['📚','A könyvespolcon csúszdapark épült könyvekből, és a manók egymás után csúsztak le rajta.'],
+    '12-09':['🏖️','Tengerpart a fürdőkádban! Elfie és Csipi törölközőn napozott, napszemüvegben, egy gumikacsa társaságában.'],
+    '12-10':['🥣','A reggeliző asztalnál az egyik manó a müzlis tálban üldögélt, a másik kanállal horgászott a cukortartóban.'],
+    '12-11':['🎤','A gyerekszobában karaokeparti zajlott: a plüssök voltak a közönség, a mikrofon pedig egy filctoll.'],
+    '12-12':['🍪','Lisztes kis lábnyomok vezettek a sodrófáig – a manók sütni akartak! Aznap mézeskalács illata töltötte be a házat.'],
+    '12-13':['🌾','Luca napján búzaszemek gurultak az ablakpárkányon, mellettük egy cetli: „Luca napja van!” Elvetették a Luca-búzát, hogy karácsonyra kizöldüljön, és meggyúlt a harmadik, rózsaszín gyertya.'],
+    '12-14':['🚧','A gyerekszoba ajtajában papírsorompó állta el az utat: Manó-vám! Belépni csak jelszóval lehetett.'],
+    '12-15':['🎲','A nappaliban társasjáték-csata folyt, és a manók – bizony – csaltak!'],
+    '12-16':['🧺','A szennyeskosárban zokni-hálózsákokban bujkált a két manó.'],
+    '12-17':['❄️','Az ablakot papír hópelyhek borították – a manók egész éjjel vágtak és ragasztottak.'],
+    '12-18':['🪞','A fürdőszobai tükrön szappanbetűk üzenték: „Már csak 6 nap!”'],
+    '12-19':['🎨','Az íróasztalon félkész ajándék várt – a manók elkezdték, de nem fejezték be.'],
+    '12-20':['🕯️','Az adventi koszorú mellett két apró tűzoltó őrködött papírsisakban. Meggyúlt a negyedik gyertya.'],
+    '12-21':['🧸','A játékos polcon cetlik jelentek meg: „Kinek adnátok tovább?”'],
+    '12-22':['🎁','Hol a távirányító? Becsomagolva, masnival! A manók csínyén mindenki nevetett.'],
+    '12-23':['🍿','Szenteste előtti este pizsamaparti volt a kanapén: a manók kis takaróban, egy tál pattogatott kukorica mellett várták a filmet.'],
+    '12-24':['✨','Szenteste reggelén csillámpor csillogott a fa alatt, és egy búcsúlevél: „Jól viselkedtetek – mindent jelentettünk a Télapónak!” Az apró piros ajtó becsukódott… de jövőre újra kinyílik.']
+  };
+  // Saját, általános manórajz (a család két játékmanójának színeiben)
+  const elfSvg=(cls,body,legs,hat)=>`<svg class="${cls}" viewBox="0 0 60 90" aria-hidden="true">
+    <path d="M30 4 Q46 14 44 30 L16 30 Q14 14 30 4Z" fill="${hat}"/><circle cx="30" cy="4" r="3.4" fill="#f4ecd8"/>
+    <rect x="15" y="28" width="30" height="6" rx="3" fill="#f4ecd8"/>
+    <circle cx="30" cy="40" r="10" fill="#f3d9bf"/><path d="M19 38 l-6 -4 l5 8z M41 38 l6 -4 l-5 8z" fill="#f3d9bf"/>
+    <circle cx="26.5" cy="39" r="1.6" fill="#2c4a86"/><circle cx="33.5" cy="39" r="1.6" fill="#2c4a86"/><circle cx="24" cy="43" r="2" fill="#f0a0a0" opacity=".7"/><circle cx="36" cy="43" r="2" fill="#f0a0a0" opacity=".7"/>
+    <path d="M27 45 q3 2.4 6 0" stroke="#7a2f2a" stroke-width="1.2" fill="none"/>
+    <path d="M20 50 L40 50 L42 70 L18 70Z" fill="${body}"/><path d="M22 50 l8 5 l8 -5" fill="#f4ecd8"/>
+    <rect x="18" y="64" width="24" height="3.4" fill="#2e2e36"/><rect x="27" y="63.4" width="6" height="4.6" fill="none" stroke="#f4ecd8" stroke-width="1.2"/>
+    <path d="M24 70 L22 86 M36 70 L38 86" stroke="${legs}" stroke-width="5" stroke-linecap="round" stroke-dasharray="2.4 2.4"/>
+    <path d="M18 86 h8 M34 86 h8" stroke="#2e2e36" stroke-width="4" stroke-linecap="round"/></svg>`;
+  const ELF_PAIR=elfSvg('l','#b8463f','#e9e2d6','#b8463f')+elfSvg('r','#2e2e36','#8a8f99','#2e2e36');
+  function praiseOf(letter){ return String(letter||'').split('\n').map(x=>x.trim()).filter(x=>x&&!/^Jó reggelt/.test(x)&&!/manóküldetés/.test(x)&&!/^Elfie/.test(x)).join(' '); }
+  function bookPages(){
+    const tk=ymd(new Date()), days=ELF_PLAN.map(elfDay), P=[];
+    P.push({cover:true});
+    P.push({md:'11-29',label:'Az érkezés · november 29.',title:'A piros ajtó',img:zeroImg,ico:'🚪',text:STORY['11-29'][1]});
+    days.forEach((d,ix)=>{ if(d.key>tk) return;
+      const st=d.st, fx=elfFixed[d.md]||{}, changed=ELF_FIELDS.some(f=>st[f]);
+      const dt=elfDate(d.md); let text;
+      if(changed||!STORY[d.md]) text=`Aznap reggel a manók itt bújtak meg: ${d.hely.charAt(0).toLowerCase()+d.hely.slice(1)}. ${d.csiny}`;
+      else text=STORY[d.md][1];
+      text+=`\n\nA nap manóküldetése ez volt: ${d.feladat.charAt(0).toLowerCase()+d.feladat.slice(1)}`;
+      const stars=KIDS.filter((n,i)=>st['k'+i]);
+      if(stars.length) text+=` ${stars.join(' és ')} ${stars.length>1?'ügyesen teljesítették':'ügyesen teljesítette'} – a manók büszkén jelentették a Télapónak.`;
+      if(st.note) text+=`\n\n${st.note}`;
+      const pr=praiseOf(fx.letter)||String(st.praise||'').trim();
+      P.push({md:d.md,label:`${ix+1}. nap · ${dt.toLocaleDateString('hu-HU',{month:'long',day:'numeric'})}`,title:d.tag||d.hely,
+        img:safeUrl(st.image||fx.image),ico:(STORY[d.md]||['✨'])[0],text,quote:pr});
+    });
+    const done=tk>=elfKey('12-24');
+    P.push({end:true,done});
+    return P;
+  }
+  let bkI=0, bkP=[], bkSpeak=false;
+  function bookRender(dir){
+    const p=bkP[bkI]; if(!p) return; const st=$('#bkStage');
+    let h='';
+    if(p.cover) h=`<div class="bk-cover"><div class="bk-ill">${ELF_PAIR}<span class="emo">🎄</span></div>
+      <h1>Elfie és Csipi<br>karácsonyi kalandjai</h1><p>${KIDS.join(' és ')} házában, ${CUR_YEAR} telén</p>
+      <p style="margin-top:14px;font-size:.9rem">Lapozz jobbra ›</p></div>`;
+    else if(p.end) h=`<div class="bk-cover"><div class="bk-ill">${ELF_PAIR}<span class="emo">${p.done?'🌟':'🌙'}</span></div>
+      <h1>${p.done?'Vége':'Folytatás holnap…'}</h1>
+      <p class="bk-t nocap" style="text-align:center">${p.done?'Elfie és Csipi hazarepült az Északi-sarkra. De ha jövőre is ilyen ügyesek lesztek, az apró piros ajtó újra kinyílik…':'A manók már tervezik a következő csínyt. Holnap reggel új oldallal bővül a mese!'}</p></div>`;
+    else h=`${p.img?`<img class="bk-pic" src="${esc(p.img)}" alt="${esc(p.title)}">`:`<div class="bk-ill">${ELF_PAIR}<span class="emo">${p.ico}</span></div>`}
+      <div class="bk-day">${esc(p.label)}</div><h2 class="bk-h">${esc(p.title)}</h2>
+      <div class="bk-t">${esc(p.text)}</div>${p.quote?`<div class="bk-q">📜 A reggeli levélből: „${esc(p.quote)}”</div>`:''}`;
+    st.innerHTML=`<div class="bk-page" style="--dx:${dir<0?'-24px':'24px'}">${h}</div>`;
+    $('#bkPg').textContent=`${bkI+1} / ${bkP.length}`;
+    if(bkSpeak) speakPage();
+  }
+  function openBook(){
+    loadFixed(); if(!zeroImg&&KEY) dec(ELF_ZERO_ENC).then(o=>{ zeroImg=o.image||''; zeroLetter=o.letter||''; if(!$('#book').hidden){ bkP=bookPages(); bookRender(0); } }).catch(()=>{});
+    bkP=bookPages(); bkI=Math.min(+(ls.get('xmasGift.bookPg')||0),bkP.length-1); if(bkI<0) bkI=0;
+    $('#book').hidden=false; document.body.style.overflow='hidden';
+    $('#bkRead').hidden=!('speechSynthesis' in window);
+    history.replaceState(null,'','#mesekonyv'); bookRender(1);
+  }
+  function closeBook(){ stopSpeak(); $('#book').hidden=true; document.body.style.overflow=''; history.replaceState(null,'','#manok'); }
+  function bookGo(d){ const n=bkI+d; if(n<0||n>=bkP.length) return; bkI=n; ls.set('xmasGift.bookPg',bkI); if(window.speechSynthesis) speechSynthesis.cancel(); bookRender(d); }
+  // Felolvasás (a telefon magyar hangjával)
+  function pageText(p){ if(p.cover) return `Elfie és Csipi karácsonyi kalandjai. ${KIDS.join(' és ')} házában.`;
+    if(p.end) return $('#bkStage').innerText; return `${p.label}. ${p.title}. ${p.text}${p.quote?` A reggeli levélből: ${p.quote}`:''}`; }
+  function speakPage(){
+    if(!window.speechSynthesis) return; speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(pageText(bkP[bkI]).replace(/[^\p{L}\p{N}\p{P}\s]/gu,''));
+    u.lang='hu-HU'; u.rate=.92; const hv=speechSynthesis.getVoices().find(v=>/^hu/i.test(v.lang)); if(hv) u.voice=hv;
+    u.onend=()=>{ if(bkSpeak&&bkI<bkP.length-1) setTimeout(()=>bookGo(1),900); else if(bkI>=bkP.length-1) stopSpeak(); };
+    speechSynthesis.speak(u);
+  }
+  function stopSpeak(){ bkSpeak=false; $('#bkRead').classList.remove('on'); $('#bkRead').textContent='🔊'; if(window.speechSynthesis) speechSynthesis.cancel(); }
+  function toggleSpeak(){ if(bkSpeak){ stopSpeak(); return; } bkSpeak=true; $('#bkRead').classList.add('on'); $('#bkRead').textContent='⏸'; speakPage(); }
+  // Lapozás húzással és billentyűvel
+  (()=>{ let x0=null; const st=$('#bkStage');
+    st.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; },{passive:true});
+    st.addEventListener('touchend',e=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) bookGo(dx<0?1:-1); x0=null; });
+    document.addEventListener('keydown',e=>{ if($('#book').hidden) return; if(e.key==='ArrowRight') bookGo(1); if(e.key==='ArrowLeft') bookGo(-1); if(e.key==='Escape') closeBook(); });
+  })();
 
   // ===================== Havazás =====================
   (function snow(){
