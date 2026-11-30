@@ -160,6 +160,7 @@
   .del-btn{min-width:44px;min-height:44px;font-size:1.1rem}
   .person-head .del-btn{order:99}
   .gift a{color:var(--green);font-size:.85rem;word-break:break-all}
+  .gift a.inv{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:#fff6df;border:1px solid #e3cf9f;color:#7a5a2a;border-radius:999px;padding:4px 10px;text-decoration:none;font-weight:600}
   .status{font-size:.75rem;padding:3px 8px;border-radius:999px;border:none;cursor:pointer}
   .s-otlet{background:#eee8de;color:#5b544a}
   .s-megrendelve{background:#fbecd6;color:#8a5a12}
@@ -687,6 +688,8 @@
     </div>
     <div class="field"><label>Kitől kapja (ajándékozó) *</label><input name="giver" list="giverList" maxlength="40" placeholder="pl. Tamás, Anya, Közös"><datalist id="giverList"></datalist><div class="hint">Korábbi nevek felkínálva – így nem lesz két külön „Anya” és „anya”.</div></div>
     <div class="field"><label>Link (webshop)</label><input name="link" type="url" placeholder="https://..."></div>
+    <div class="field"><label>🧾 Számla / visszaigazoló e-mail</label><input name="invoice" maxlength="400" autocomplete="off" placeholder="E-mail link, vagy keresőszó: pl. alza 12345678">
+      <div class="hint">Linket bemásolva azt nyitja meg. Szöveget írva (rendelésszám, bolt neve) a Gmailben keres rá.</div></div>
     <div class="field">
       <label>Kép URL</label><input name="image" type="url" placeholder="https://.../kep.jpg">
       <div class="hint">…vagy fényképezd le / válassz képet (kicsinyítve, titkosítva tárolódik):</div>
@@ -824,6 +827,8 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl = u => /^(https?:|data:image\/)/i.test(u||'') ? u : '';
+  // Számla-hivatkozás: URL → közvetlenül; szöveg → Gmail-keresés
+  const invUrl = v => /^https?:\/\//i.test(v) ? v : 'https://mail.google.com/mail/u/0/#search/'+encodeURIComponent(v);
   const host = u => { try{ return new URL(u).hostname.replace(/^www\./,''); }catch(_){ return 'link'; } };
   const sleep = ms => new Promise(r=>setTimeout(r,ms));
   const store = (s) => ({
@@ -1126,6 +1131,7 @@
             <div class="price">${g.price!==''&&g.price!=null?fmt(g.price):'<span style="color:var(--muted);font-weight:400">ár nincs megadva</span>'}</div>
             <div class="giver">🎅 ${giverOf(g)?esc(giverOf(g)):'<i>ajándékozó nincs megadva</i>'}</div>
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
+            ${g.invoice?`<a class="inv" href="${esc(invUrl(g.invoice))}" target="_blank" rel="noopener noreferrer" title="${esc(g.invoice)}">🧾 Számla megnyitása</a>`:''}
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
               <button class="status s-${st.id}" ${isArchive()?'disabled style="cursor:default"':`data-act="cycle"`} data-p="${p.id}" data-g="${g.id}" title="Következő állapot">${st.label}</button>
@@ -1288,7 +1294,7 @@
     }else if(gid){
       const g=findP(pid).gifts.find(x=>x.id===gid);
       f.title.value=g.title||''; f.price.value=g.price===''||g.price==null?'':g.price; f.status.value=g.status||'otlet';
-      f.link.value=g.link||''; f.note.value=g.note||''; f.giver.value=g.giver||'';
+      f.link.value=g.link||''; f.note.value=g.note||''; f.giver.value=g.giver||''; f.invoice.value=g.invoice||'';
       if((g.image||'').startsWith('data:')) pendingImg=g.image; else f.image.value=g.image||'';
       setPreview(g.image);
     }else{ f.status.value='otlet'; setPreview(''); if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
@@ -1308,7 +1314,10 @@
       :(link&&!/^https?:\/\//i.test(link))?'A link http:// vagy https:// kezdetű legyen.'
       :(image&&!/^https?:\/\//i.test(image))?'A kép URL http:// vagy https:// kezdetű legyen.':'';
     if(err.textContent) return;
-    const data={title,price,giver,status:f.status.value,link,image:image||pendingImg||'',note:f.note.value.trim()};
+    const invoice=f.invoice.value.trim();
+    // Számla van, de az állapot még „Ötlet” → tipikus elfelejtett állapotváltás: rákérdez
+    if(invoice&&f.status.value==='otlet'&&confirm('Van számla, de az állapot még „Ötlet”. Átállítsam „Megvéve”-re?')) f.status.value='megveve';
+    const data={title,price,giver,status:f.status.value,link,invoice,image:image||pendingImg||'',note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
     const {gid,fromIdea}=gctx, pid=target;
     if(gid){ const old=findP(pid).gifts.find(x=>x.id===gid);
@@ -1328,7 +1337,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
