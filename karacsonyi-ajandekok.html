@@ -248,6 +248,17 @@
   .letter{margin-top:6px;border:1px solid #eadfc8;border-radius:10px;background:#fffdf6}
   .letter summary{cursor:pointer;padding:8px 10px;font-weight:600;color:#7a5a2a}
   .letter-body{padding:4px 14px 14px;white-space:pre-wrap;font-family:Georgia,'Times New Roman',serif;font-size:.95rem;line-height:1.5;color:#2e2a24}
+  .lgen{margin-top:10px;border-top:1px dashed #e3cf9f;padding-top:10px}
+  .lgen h4{margin:0 0 6px;font-size:.95rem}
+  .lg-kids{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+  .lg-kids button{padding:6px 12px;border-radius:999px;font-size:.85rem}
+  .lg-kids button.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .chips button{font-size:.8rem;padding:5px 10px;border-radius:999px;background:#fff6df;border-color:#e3cf9f}
+  .lgen textarea{min-height:70px}
+  .lg-prev{margin-top:8px;background:#fffdf6;border:1px solid #eadfc8;border-radius:10px;padding:12px 14px;white-space:pre-wrap;font-family:Georgia,'Times New Roman',serif;line-height:1.5}
+  .lg-warn{color:var(--red);font-size:.82rem;margin-top:4px}
+  .lg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
   .eday.zero{border:2px dashed #c9972b;background:#fffaf0}
   .eday.zero .eday-img{max-height:420px;object-fit:contain;background:#f1ede6}
   .eday-h .edit-btn{margin-left:auto}
@@ -1323,6 +1334,11 @@
       case 'editElf': openElf(b.dataset.k); break;
       case 'elfFlag': toggleElf(b.dataset.k,b.dataset.f,b); break;
       case 'clearElfImg': setElfPreview(''); break;
+      case 'lgWho': { const c=lgCurrent(); if(c) lgDraft[c.day.key]=$('#lgPraise').value; lgWho=+b.dataset.v; renderElf(); break; }
+      case 'lgChip': lgAddChip(+b.dataset.v); break;
+      case 'lgSave': lgSave(b); break;
+      case 'lgCopy': { const t=$('#lgPrev').textContent; try{ await navigator.clipboard.writeText(t); toast('✔ Levél vágólapra másolva'); }catch(_){ prompt('Másold ki:',t); } break; }
+      case 'lgPdf': lgPdf(b); break;
       case 'openSheet': openSheet(); break;
       case 'closeSheet': sheet.close(); break;
       case 'toTop': window.scrollTo({top:0,behavior:'smooth'}); break;
@@ -1521,10 +1537,10 @@
     return pages;
   }
 
-  async function pagesToPdf(pages){
+  async function pagesToPdf(pages,pt=PT){
     const te2=new TextEncoder(), parts=[], offs=[]; let len=0;
     const push=d=>{ const u=typeof d==='string'?te2.encode(d):d; parts.push(u); len+=u.length; };
-    const W=PX*PT, H=PH*PT, f=n=>+n.toFixed(2);
+    const f=n=>+n.toFixed(2);
     const pdfStr=s=>'('+s.replace(/[^\x20-\x7e]/g,ch=>encodeURIComponent(ch)).replace(/[\\()]/g,'\\$&')+')';
     let n=2; const plan=pages.map(pg=>({pg,page:++n,cont:++n,img:++n,ann:pg.links.map(()=>++n)}));
     push('%PDF-1.4\n'); push(new Uint8Array([37,226,227,207,211,10]));
@@ -1532,12 +1548,13 @@
     obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
     obj(2,()=>push(`<< /Type /Pages /Kids [${plan.map(p=>p.page+' 0 R').join(' ')}] /Count ${plan.length} >>`));
     for(const p of plan){
+      const cw=p.pg.cv.width, ch=p.pg.cv.height, W=f(cw*pt), H=f(ch*pt);
       const jpg=new Uint8Array(await (await new Promise(r=>p.pg.cv.toBlob(r,'image/jpeg',0.85))).arrayBuffer());
       obj(p.page,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${p.img} 0 R >> >> /Contents ${p.cont} 0 R${p.ann.length?` /Annots [${p.ann.map(a=>a+' 0 R').join(' ')}]`:''} >>`));
       const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
       obj(p.cont,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-      obj(p.img,()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${PX} /Height ${PH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
-      p.pg.links.forEach((l,i)=>obj(p.ann[i],()=>push(`<< /Type /Annot /Subtype /Link /Rect [${f(l.x*PT)} ${f(H-(l.y+l.h)*PT)} ${f((l.x+l.w)*PT)} ${f(H-l.y*PT)}] /Border [0 0 0] /A << /S /URI /URI ${pdfStr(l.url)} >> >>`)));
+      obj(p.img,()=>{ push(`<< /Type /XObject /Subtype /Image /Width ${cw} /Height ${ch} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push('\nendstream'); });
+      p.pg.links.forEach((l,i)=>obj(p.ann[i],()=>push(`<< /Type /Annot /Subtype /Link /Rect [${f(l.x*pt)} ${f(H-(l.y+l.h)*pt)} ${f((l.x+l.w)*pt)} ${f(H-l.y*pt)}] /Border [0 0 0] /A << /S /URI /URI ${pdfStr(l.url)} >> >>`)));
       p.pg.cv.width=p.pg.cv.height=0;           // memória felszabadítása (mobil)
     }
     const xref=len;
@@ -1561,6 +1578,13 @@
       $('#pdfDlg').showModal();     // a megosztás/letöltés új koppintással indul → a böngésző nem tiltja le
     }catch(e){ toast('⚠ A PDF készítése nem sikerült.'); }
     finally{ btn.disabled=false; btn.textContent=old; }
+  }
+  function showPdf(blob,name,info){
+    if(pdfUrl) URL.revokeObjectURL(pdfUrl);
+    pdfFile=new File([blob],name,{type:'application/pdf'}); pdfUrl=URL.createObjectURL(pdfFile);
+    $('#pdfInfo').textContent=info;
+    $('#pdfShare').hidden=!(navigator.canShare&&navigator.canShare({files:[pdfFile]}));
+    $('#pdfDlg').showModal();
   }
   async function pdfAction(kind){
     if(!pdfFile) return;
@@ -1727,7 +1751,7 @@
           <div class="ln"><b>✅</b> <i>${ix+1}. manóküldetés:</i> ${esc(d.feladat)}</div>
           ${d.kellek?`<div class="kell">🧺 Kellék: ${esc(d.kellek)}</div>`:''}
           ${d.st.note?`<div class="note">📝 ${esc(d.st.note)}</div>`:''}
-          ${fx.letter?`<details class="letter"><summary>📜 A reggeli levél</summary><div class="letter-body">${esc(fx.letter)}</div></details>`:''}
+          ${(fx.letter||d.st.praise)?`<details class="letter"><summary>📜 A reggeli levél</summary><div class="letter-body">${esc(fx.letter||composeLetter(d,ix,d.st.praise))}</div></details>`:''}
         </div>
         <div class="eday-f">
           <button class="chk ${d.st.prep?'on':''}" data-act="elfFlag" data-k="${d.md}" data-f="prep">${d.st.prep?'✔':'○'} Előkészítve</button>
@@ -1742,7 +1766,16 @@
       ${next?`<section class="elf-next"><h3>🌙 Ma este készítsd elő – ${elfDate(next.md).toLocaleDateString('hu-HU',{month:'long',day:'numeric'})} reggelre</h3>
         <div>📍 <b>${esc(next.hely)}</b></div><div>😈 ${esc(next.csiny)}</div>
         ${next.kellek?`<div class="kell">🧺 ${esc(next.kellek)}</div>`:''}
-        <div style="margin-top:8px"><button class="chk ${next.st.prep?'on':''}" data-act="elfFlag" data-k="${next.md}" data-f="prep">${next.st.prep?'✔ Előkészítve':'○ Jelöld, ha előkészítetted'}</button></div></section>`:''}
+        <div style="margin-top:8px"><button class="chk ${next.st.prep?'on':''}" data-act="elfFlag" data-k="${next.md}" data-f="prep">${next.st.prep?'✔ Előkészítve':'○ Jelöld, ha előkészítetted'}</button></div>
+        ${(()=>{ const ni=days.indexOf(next), pr=lgDraft[next.key]??next.st.praise??'';
+          return `<div class="lgen"><h4>📜 Holnap reggeli levél – ${ni+1}. manóküldetés</h4>
+          <div class="lg-kids">${[...KIDS,'Mindkettő'].map((n,i)=>`<button type="button" class="${lgWho===i?'on':''}" data-act="lgWho" data-v="${i}">${esc(n)}</button>`).join('')}</div>
+          <div class="chips">${PRAISE.map((p,i)=>`<button type="button" data-act="lgChip" data-v="${i}">+ ${esc(lgWho<2?p[0]:p[1])}</button>`).join('')}</div>
+          <textarea id="lgPraise" placeholder="Dicséret a mai napról – koppints fent egy javaslatra, vagy írd be saját szavaiddal…">${esc(pr)}</textarea>
+          <div class="lg-warn" id="lgWarn" ${pr.trim()?'hidden':''}>Még nincs dicséret – a levél csak a küldetést tartalmazza.</div>
+          <div class="lg-prev" id="lgPrev">${esc(composeLetter(next,ni,pr))}</div>
+          <div class="lg-acts"><button type="button" class="primary" data-act="lgSave">💾 Mentés</button><button type="button" data-act="lgCopy">📋 Másolás</button><button type="button" data-act="lgPdf">📄 PDF (A4)</button></div></div>`; })()}
+        </section>`:''}
       <article class="eday zero">
         <div class="eday-h"><span class="dt">0. · november 29.</span><span class="wd">vasárnap, a kezdet</span><span class="tag">Kiinduló helyzet</span></div>
         <div class="eday-b">
@@ -1756,6 +1789,68 @@
     if(!zeroImg&&!zeroLoading&&KEY){ zeroLoading=true; dec(ELF_ZERO_ENC).then(o=>{ zeroImg=o.image||''; zeroLetter=o.letter||''; renderElf(); }).catch(()=>{}).finally(()=>{ zeroLoading=false; }); }
     if(!elfScrolled && !box.hidden && ti>=0){ elfScrolled=true; requestAnimationFrame(()=>document.getElementById('elf-'+days[ti].md)?.scrollIntoView({block:'start',behavior:'smooth'})); }
   }
+  // ---- Reggeli levél generátor ----
+  // Minta (a családi levelek alapján): köszönés · dicséret a tegnapi napról + „Jelentettük a Télapónak” · a mai N. manóküldetés.
+  const PRAISE=[
+    ['nagyon szépen elpakoltál','nagyon szépen elpakoltatok'],
+    ['nagyon kedves voltál a testvéredhez','nagyon kedvesek voltatok egymáshoz'],
+    ['segítettél a terítésben','segítettetek a terítésben'],
+    ['ügyesen felöltöztél egyedül','ügyesen felöltöztetek egyedül'],
+    ['szépen megetted a vacsorát','szépen megettétek a vacsorát'],
+    ['ügyesen fogat mostál','ügyesen fogat mostatok'],
+    ['szót fogadtál','szót fogadtatok'],
+    ['szépen rajzoltál','szépen rajzoltatok'],
+    ['nagyon bátor voltál','nagyon bátrak voltatok'],
+    ['segítettél a testvérednek','segítettetek egymásnak']
+  ];
+  let lgWho=2; const lgDraft={};
+  function composeLetter(day,idx,praise){
+    const p=String(praise||'').trim();
+    return `Jó reggelt ${KIDS.join(' és ')}!\n\n`+(p?`${p} Jelentettük is a Télapónak.\n\n`:'')+
+      `A mai ${idx+1}. manóküldetés: ${day.feladat} ☺\n\n`+`${ELVES}`;
+  }
+  function lgCurrent(){ const days=ELF_PLAN.map(elfDay), tk=ymd(new Date()); const ti=days.findIndex(d=>d.key===tk);
+    const idx=ti>=0?ti+1:(tk<days[0].key?0:-1); return idx>=0&&idx<days.length?{day:days[idx],idx}:null; }
+  function lgUpdatePreview(){
+    const c=lgCurrent(); if(!c) return; const ta=$('#lgPraise'); if(!ta) return;
+    lgDraft[c.day.key]=ta.value;
+    $('#lgPrev').textContent=composeLetter(c.day,c.idx,ta.value);
+    $('#lgWarn').hidden=!!ta.value.trim();
+  }
+  document.addEventListener('input',e=>{ if(e.target&&e.target.id==='lgPraise') lgUpdatePreview(); });
+  function lgAddChip(i){
+    const ta=$('#lgPraise'); if(!ta) return;
+    const [sg,pl]=PRAISE[i];
+    const line= lgWho<2 ? `Tegnap ${sg}, ${KIDS[lgWho]}!` : `Tegnap ${pl}, ${KIDS.join(' és ')}!`;
+    ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+line; lgUpdatePreview();
+  }
+  function lgSave(btn){
+    const c=lgCurrent(); if(!c) return; const st={...c.day.st, praise:$('#lgPraise').value.trim()};
+    write(async()=>fbPatch('/elf',{[c.day.key]:await enc(st)}),{btn}).then(ok=>{ if(ok){ delete lgDraft[c.day.key]; toast('✔ Levél mentve'); } });
+  }
+  async function lgPdf(btn){
+    const c=lgCurrent(); if(!c) return;
+    const txt=composeLetter(c.day,c.idx,$('#lgPraise').value);
+    const old=btn.textContent; btn.disabled=true; btn.textContent='⏳';
+    try{
+      const W=1240,H=1754,M=150, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const x=cv.getContext('2d');
+      x.fillStyle='#fffdf6'; x.fillRect(0,0,W,H);
+      x.strokeStyle='#c9972b'; x.lineWidth=6; x.strokeRect(60,60,W-120,H-120); x.lineWidth=2; x.strokeRect(78,78,W-156,H-156);
+      x.textBaseline='top'; x.font='64px serif'; x.textAlign='center'; x.fillText('🎄 ✨ 🧝 ✨ 🎄',W/2,110); x.textAlign='left';
+      const parts=txt.split('\n'), sig=parts.pop(), body=parts;
+      let fs=50, lines;
+      const wrapAll=()=>{ lines=[]; body.forEach((par,pi)=>{ x.font=`${pi===0?'700 ':''}${fs}px Georgia,"Times New Roman",serif`;
+        if(!par){ lines.push({t:'',b:false}); return; } let ln=''; par.split(' ').forEach(w=>{ const t=ln?ln+' '+w:w; if(x.measureText(t).width>W-2*M&&ln){ lines.push({t:ln,b:pi===0}); ln=w; } else ln=t; }); lines.push({t:ln,b:pi===0}); }); };
+      do{ wrapAll(); if(lines.length*fs*1.5<H-560) break; fs-=2; }while(fs>30);
+      let y=260; lines.forEach(l=>{ x.font=`${l.b?'700 ':''}${fs}px Georgia,"Times New Roman",serif`; x.fillStyle='#2e2a24'; x.fillText(l.t,M,y); y+=l.t?fs*1.5:fs*0.8; });
+      x.font='italic 84px Georgia,"Times New Roman",serif'; x.fillStyle='#7a2f2a'; x.textAlign='right'; x.fillText(sig,W-M,Math.max(y+60,H-330)); x.textAlign='left';
+      const blob=await pagesToPdf([{cv,links:[]}],595.28/W);
+      const dt=elfDate(c.day.md);
+      showPdf(blob,`manolevel-${ymd(dt)}.pdf`,`A4 · ${dt.toLocaleDateString('hu-HU',{month:'long',day:'numeric'})} reggelre · ${c.idx+1}. manóküldetés`);
+    }catch(e){ toast('⚠ A levél PDF nem sikerült.'); }
+    finally{ btn.disabled=false; btn.textContent=old; }
+  }
+
   // Manónap szerkesztése
   let ectx=null, elfImg='';
   function setElfPreview(src){ elfImg=src||''; const pv=$('#elfPreview'); pv.style.display=src?'block':'none'; pv.style.backgroundImage=src?`url('${String(src).replace(/'/g,'%27')}')`:''; $('#clearElfImg').hidden=!src; }
