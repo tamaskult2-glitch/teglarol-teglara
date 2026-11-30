@@ -218,13 +218,49 @@
   .fab-flt{background:var(--green);color:#fff;font-weight:600;padding:10px 16px;position:relative}
   .fab-top{background:#fff;color:var(--ink);width:48px;padding:0;font-size:1.1rem}
   .fab .badge{position:absolute;top:-6px;right:-4px;background:var(--gold);color:#1f2421;font-size:.72rem;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
-  body.locked .fab{display:none!important}
+  body.locked .fab,body.tab-elf .fab{display:none!important}
   dialog.sheet{margin:auto auto 0;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
   dialog.sheet[open]{animation:sheetUp .22s ease-out}
   @keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
   .sheet .filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .sheet .flt span{color:var(--muted)}
   @media print{.fab{display:none!important}}
+  /* Fülek */
+  .tabs{display:flex;gap:6px;max-width:1200px;margin:0 auto;padding:12px 16px 0}
+  .tabs button{flex:1;max-width:220px;border-radius:12px 12px 0 0;border-bottom:none;background:#ece6db;color:var(--muted);font-weight:600;padding:10px 12px}
+  .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 -2px 0 var(--gold) inset}
+  /* Manók */
+  .elf-hero{border-radius:var(--radius);padding:16px;margin-bottom:14px;color:#fff;
+    background:radial-gradient(1.4px 1.4px at 20px 30px,#fff 98%,transparent) 0 0/170px 140px,radial-gradient(1px 1px at 90px 80px,#dfe8ff 98%,transparent) 0 0/230px 190px,linear-gradient(160deg,#7a2f2a,#a8423a 45%,#3f6b53);
+    box-shadow:inset 0 0 0 1px rgba(201,151,43,.5)}
+  .elf-hero h2{margin:0 0 4px;font-size:1.2rem}
+  .elf-hero p{margin:0;opacity:.9;font-size:.9rem}
+  .meter{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .meter>div{background:rgba(255,255,255,.14);border-radius:12px;padding:10px 12px}
+  .meter b{display:block;font-size:1.25rem}.meter small{opacity:.85}
+  .meter .bar{background:rgba(255,255,255,.25);margin-top:6px}.meter .bar>span{background:#e3b54d}
+  .elf-next{background:#fff8e8;border:1px solid #f0d9a8;border-radius:var(--radius);padding:12px 14px;margin-bottom:14px}
+  .elf-next h3{margin:0 0 6px;font-size:1rem}
+  .elf-next .kell{font-size:.88rem;color:#7a5a2a;margin-top:6px}
+  .eday{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+  .eday.today{border:2px solid var(--gold);box-shadow:0 4px 14px rgba(201,151,43,.25)}
+  .eday.past{opacity:.78}
+  .eday-h .edit-btn{margin-left:auto}
+  .eday-h{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fcfaf7;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .eday-h .dt{font-weight:700}.eday-h .wd{color:var(--muted);font-size:.85rem}
+  .tag{font-size:.72rem;padding:2px 8px;border-radius:999px;background:#ece1f3;color:#5e3780;font-weight:600}
+  .tag.today{background:var(--gold);color:#1f2421}
+  .eday-b{display:grid;grid-template-columns:1fr;gap:6px;padding:10px 12px;font-size:.92rem}
+  .eday-b .ln b{display:inline-block;min-width:22px}
+  .eday-b .kell{font-size:.82rem;color:#7a5a2a}
+  .eday-b .note{font-size:.85rem;color:var(--muted);white-space:pre-wrap;font-style:italic}
+  .eday-img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;display:block}
+  .eday-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 12px 12px}
+  .chk{border-radius:999px;padding:6px 12px;font-size:.85rem;border:1px solid var(--line);background:#fff}
+  .chk.on{background:#dcefe4;border-color:#9bc9ad;color:var(--green);font-weight:600}
+  .eday-f .sp{flex:1}
+  .elf-jump{position:sticky;top:0;z-index:5}
+  #tabElf{padding-bottom:30px}
   #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:99}
   #toast.show{opacity:1}
   @media (max-width:520px){.grid2{grid-template-columns:1fr}}
@@ -255,8 +291,13 @@
   <span class="sync" id="sync">⏳ Betöltés…</span>
   <button data-act="logout" title="Kilépés">👤 Admin · Kilépés</button>
 </header>
+<nav class="tabs" id="tabs">
+  <button data-act="tab" data-t="gifts" class="on">🎁 Ajándékok</button>
+  <button data-act="tab" data-t="elf">🧝 Manók</button>
+</nav>
 
 <main>
+<div id="tabGifts">
   <section class="hero">
     <svg class="land" id="land" viewBox="0 0 600 230" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       <defs>
@@ -573,6 +614,8 @@
   <h3 class="sect">🎅 Ki mennyiért vásárol</h3>
   <div class="table-wrap"><table id="giverTable"></table></div>
   <section id="persons"></section>
+</div>
+<div id="tabElf" hidden></div>
 </main>
 
 <!-- Személy -->
@@ -613,6 +656,32 @@
     </div>
     <div class="field"><label>Megjegyzés</label><textarea name="note" maxlength="500" placeholder="méret, szín, hol kapható…"></textarea></div>
     <div class="err" id="giftErr"></div>
+    <div class="actions">
+      <button type="button" data-close>Mégse</button>
+      <button class="primary" type="submit">Mentés</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="elfDlg">
+  <form class="dlg" id="elfForm">
+    <h3 id="elfDlgTitle">Manónap</h3>
+    <div class="field"><label>📍 Hol bújnak meg reggel?</label><input name="hely" maxlength="120"></div>
+    <div class="field"><label>😈 Csíny / huncutság</label><textarea name="csiny" maxlength="400"></textarea></div>
+    <div class="field"><label>✅ Feladat Lucinak és Lórinak</label><textarea name="feladat" maxlength="400"></textarea></div>
+    <div class="field"><label>🧺 Kellék (este előkészíteni)</label><input name="kellek" maxlength="200"></div>
+    <div class="field"><label>📝 Megjegyzés / mi történt</label><textarea name="note" maxlength="500" placeholder="pl. Luci nevetett, Lóri megtalálta elsőre…"></textarea></div>
+    <div class="field">
+      <label>📷 Fotó a jelenetről</label>
+      <div class="pickrow">
+        <label class="pick">📷 Fotó<input type="file" id="elfCam" accept="image/*" capture="environment" hidden></label>
+        <label class="pick">🖼 Galéria<input type="file" id="elfFile" accept="image/*" hidden></label>
+        <button type="button" class="pick" data-act="clearElfImg" id="clearElfImg" hidden>✕ Kép törlése</button>
+      </div>
+      <div class="preview" id="elfPreview"></div>
+    </div>
+    <div class="hint">Üresen hagyott mező = az eredeti terv szövege marad.</div>
+    <div class="err" id="elfErr"></div>
     <div class="actions">
       <button type="button" data-close>Mégse</button>
       <button class="primary" type="submit">Mentés</button>
@@ -794,8 +863,9 @@
     if(!KEY) return;                                   // közben kiléptek
     if(txt===lastSig){ setSync(offline?'offline':'ok'); return; }
     const {list,bad}=await decryptTree(raw);
+    const elf=await decryptElf(raw);
     if(!KEY) return;
-    lastSig=txt; persons=list;
+    lastSig=txt; persons=list; elfState=elf;
     setSync(offline?'offline':bad?'corrupt':'ok');
     render();
   }
@@ -950,6 +1020,7 @@
 
   function render(){
     syncYearUi(); syncPersonUi(); syncGiverUi(); renderGivers(); renderIdeas();
+    if(typeof renderElf==='function') renderElf();
     [fPerson,fStatus,fGiver].forEach(x=>x.classList.toggle('on',!!x.value));
     fYear.classList.toggle('on',isArchive());
     if(typeof updateFab==='function') updateFab();   // aktív szűrő kiemelve
@@ -1243,6 +1314,10 @@
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
+      case 'tab': setTab(b.dataset.t); window.scrollTo({top:0}); break;
+      case 'editElf': openElf(b.dataset.k); break;
+      case 'elfFlag': toggleElf(b.dataset.k,b.dataset.f,b); break;
+      case 'clearElfImg': setElfPreview(''); break;
       case 'openSheet': openSheet(); break;
       case 'closeSheet': sheet.close(); break;
       case 'toTop': window.scrollTo({top:0,behavior:'smooth'}); break;
@@ -1275,7 +1350,7 @@
           return fbPatch('/persons',upd); }); break; }
       case 'export': {
         if(!confirm('Az export fájl NEM titkosított. Folytatod?')) break;
-        const data={exported:new Date().toISOString(),persons:persons.map(({id,name,budget,created,gifts,ideas})=>({id,name,budget,created,gifts,ideas}))};
+        const data={exported:new Date().toISOString(),persons:persons.map(({id,name,budget,created,gifts,ideas})=>({id,name,budget,created,gifts,ideas})),elf:elfState};
         const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
         a.download=`karacsonyi-ajandekok-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); break; }
       case 'import': $('#importFile').click(); break;
@@ -1566,6 +1641,125 @@
     setInterval(()=>{ if(!document.hidden) show(i+1); },12000);
     svg.addEventListener('click',()=>show(i+1));
   })();
+
+  // ===================== Manók (Chipi és Elf) =====================
+  const KIDS=['Luci','Lóri'], ELVES='Chipi és Elf';
+  // Alapterv – minden nap módosítható; a módosítás és a pipák titkosítva szinkronizálódnak (/elf/{év-hó-nap}).
+  const ELF_PLAN=[
+    {md:'11-30',tag:'Megérkeztek!',hely:'Konyhapult, a kávéfőző mellett',csiny:'Két csésze kávét főztek maguknak, és egy összehajtott kis levélkét hagytak: „Megjöttünk, figyelünk ám!”',feladat:'Mutatkozzatok be a manóknak: rajzoljatok magatokról egy képet, hogy tudják, ki kicsoda.',kellek:'2 kis csésze, papír levélke'},
+    {md:'12-01',tag:'',hely:'A hűtőben, a tojástartónál',csiny:'Vicces arcokat rajzoltak a tojásokra filccel, és manósapkát húztak az egyikre.',feladat:'Írjátok meg a levelet a Mikulásnak – a manók elviszik neki.',kellek:'Tojások, alkoholos filc'},
+    {md:'12-02',tag:'',hely:'Fürdőszoba, a WC-papír tartón',csiny:'WC-papírból „hóesést” csináltak, és a gurigákból hóembert építettek.',feladat:'Segítsetek visszatekerni a papírt, és fessetek a gurigából saját manófigurát.',kellek:'1 tekercs WC-papír, 2 üres guriga'},
+    {md:'12-03',tag:'',hely:'Nappali, a plüssök között',csiny:'Manóiskolát tartottak: a plüssök sorban ülnek, a táblán egy rejtvény vár.',feladat:'Oldjátok meg a manók rejtvényét (egyszerű számolós vagy betűs feladat).',kellek:'Kis tábla vagy papír, rejtvény'},
+    {md:'12-04',tag:'',hely:'Konyha, a cukortartó mellett',csiny:'Porcukorban hóangyalt csináltak a tálcán, apró lábnyomokkal.',feladat:'Segítsetek ma vacsoránál teríteni.',kellek:'Tálca, porcukor'},
+    {md:'12-05',tag:'Mikulás előtt',hely:'Előszoba, a cipők között',csiny:'Összecserélték a cipőfűzőket, és cipőkrémes ronggyal várnak.',feladat:'Pucoljátok ki a csizmátokat, és tegyétek az ablakba a Mikulásnak!',kellek:'Cipőkrém, rongy'},
+    {md:'12-06',tag:'Mikulás · Advent 2.',hely:'Az ablakpárkányon, a Mikulás-csomag mellett',csiny:'Egy virgácsot tartanak, és kuncognak – de a csomagba nem nyúltak!',feladat:'Gyújtsuk meg a második adventi gyertyát, és mondjatok egy Mikulás-verset.',kellek:'Mikulás-csomag, virgács'},
+    {md:'12-07',tag:'',hely:'A szobanövényen',csiny:'Zoknikkal „feldíszítették” a növényt, mintha karácsonyfa lenne.',feladat:'Párosítsátok össze a zoknikat, és tegyétek a helyükre.',kellek:'Felnőtt és gyerek zoknik'},
+    {md:'12-08',tag:'',hely:'Könyvespolc',csiny:'Könyvekből csúszdát építettek, és lecsúsznak rajta.',feladat:'Válasszatok egy esti mesét, és olvassátok fel a manóknak is.',kellek:'Pár könyv'},
+    {md:'12-09',tag:'',hely:'Fürdőkád széle',csiny:'„Tengerparti nyaralás”: törölközőn napoznak, napszemüvegben, gumikacsával.',feladat:'Rajzoljatok képeslapot a manóknak a nyaralásukról.',kellek:'Kistörölköző, gumikacsa, babanapszemüveg'},
+    {md:'12-10',tag:'',hely:'Reggeliző asztal',csiny:'Az egyik a müzlis tálban ül, a másik kanállal horgászik a cukortartóban.',feladat:'Terítsetek meg reggelihez az egész családnak.',kellek:'Müzlis tál, kanál'},
+    {md:'12-11',tag:'',hely:'Gyerekszoba',csiny:'Karaoke-partit rendeztek a plüssöknek, „mikrofon” egy filctoll.',feladat:'Énekeljetek el együtt egy karácsonyi dalt.',kellek:'Filctoll mikrofonnak'},
+    {md:'12-12',tag:'Sütés napja',hely:'Konyha, a sodrófán',csiny:'Lisztes kis lábnyomok vezetnek a sodrófáig – a manók sütni akarnak!',feladat:'Süssünk együtt mézeskalácsot, és díszítsétek fel.',kellek:'Mézeskalács-hozzávalók, liszt a lábnyomhoz'},
+    {md:'12-13',tag:'Luca-nap · Advent 3.',hely:'Ablakpárkány, egy tálka mellett',csiny:'Búzaszemeket szórtak szét, és egy cetlit hagytak: „Luca napja van!”',feladat:'Vessetek Luca-búzát, és locsoljátok karácsonyig. Gyújtsuk meg a harmadik (rózsaszín) gyertyát.',kellek:'Búza, tálka, vatta'},
+    {md:'12-14',tag:'',hely:'A gyerekszoba ajtajában',csiny:'Papírból sorompót építettek: „Manó-vám! Belépés csak jelszóval.”',feladat:'A jelszó: mondjatok egymásnak három kedves dolgot.',kellek:'Papír, celux, fogpiszkáló'},
+    {md:'12-15',tag:'',hely:'Nappali asztal',csiny:'Társasjátékot kezdtek el – és csaltak!',feladat:'Esti családi társasjáték, csalás nélkül!',kellek:'Egy társasjáték'},
+    {md:'12-16',tag:'',hely:'Szennyeskosár',csiny:'Zoknikból hálózsákot csináltak, és bújócskáznak a ruhák között.',feladat:'Segítsetek a ruhák összehajtogatásában.',kellek:'Pár zokni'},
+    {md:'12-17',tag:'',hely:'Ablak',csiny:'Papír hópelyheket vágtak, és felragasztották az ablakra.',feladat:'Vágjatok még legalább öt hópelyhet a manóknak.',kellek:'Papír, olló, celux'},
+    {md:'12-18',tag:'',hely:'Fürdőszobai tükör',csiny:'Szappannal üzenetet írtak a tükörre: „Már csak 6 nap!”',feladat:'Tegyétek rendbe a szobátokat, mire a manók megnézik.',kellek:'Szappan vagy tükörfilc'},
+    {md:'12-19',tag:'',hely:'Íróasztal, ollóval és papírral',csiny:'Elkezdtek egy ajándékot készíteni – de nem fejezték be.',feladat:'Készítsetek saját kezűleg ajándékot a nagyszülőknek.',kellek:'Színes papír, ragasztó'},
+    {md:'12-20',tag:'Advent 4.',hely:'Az adventi koszorú mellett (biztonságos távolságban!)',csiny:'„Vigyáznak a lángokra” – kis papírtűzoltósisakot viselnek.',feladat:'Gyújtsuk meg a negyedik gyertyát; mindenki mondjon egy karácsonyi kívánságot.',kellek:'Papírsisak'},
+    {md:'12-21',tag:'',hely:'Játékos polc',csiny:'Kiválogattak néhány játékot, és cetlit tettek rá: „Kinek adnátok tovább?”',feladat:'Válasszatok ki egy játékot, amit odaadtok egy rászoruló gyereknek.',kellek:'Cetli'},
+    {md:'12-22',tag:'',hely:'A tévé előtt',csiny:'Becsomagolták a távirányítót ajándékpapírba!',feladat:'Segítsetek becsomagolni a nagyszülők ajándékát.',kellek:'Csomagolópapír, szalag'},
+    {md:'12-23',tag:'',hely:'Kanapé',csiny:'Pizsamapartit tartanak kis takaróban, egy tál pattogatott kukoricával.',feladat:'Családi karácsonyi filmest pizsamában.',kellek:'Kis takaró, popcorn'},
+    {md:'12-24',tag:'Szenteste · búcsú',hely:'A fa alatt',csiny:'Búcsúlevelet hagytak csillámporral: „Jól viselkedtetek – jelentettük a Jézuskának!”',feladat:'Írjatok búcsúlevelet Chipinek és Elfnek, és tegyetek ki nekik egy sütit az útra.',kellek:'Búcsúlevél, csillámpor'}
+  ];
+  const ELF_FIELDS=['hely','csiny','feladat','kellek'];
+  let elfState={};
+  const elfKey=md=>`${CUR_YEAR}-${md}`;
+  const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  async function decryptElf(raw){
+    const out={}; const E=(raw&&raw.elf)||{};
+    await Promise.all(Object.entries(E).map(async([k,v])=>{ try{ out[k]=await dec(v); }catch(_){} }));
+    return out;
+  }
+  function elfDay(p){ const st=elfState[elfKey(p.md)]||{}; const m={...p,key:elfKey(p.md),st};
+    ELF_FIELDS.forEach(f=>{ if(st[f]) m[f]=st[f]; }); return m; }
+  const elfDate=md=>{ const [m,d]=md.split('-').map(Number); return new Date(CUR_YEAR,m-1,d); };
+  const WD=['vasárnap','hétfő','kedd','szerda','csütörtök','péntek','szombat'];
+  let elfScrolled=false;
+  function renderElf(){
+    const box=$('#tabElf'); if(!box) return;
+    const days=ELF_PLAN.map(elfDay), tk=ymd(new Date());
+    const ti=days.findIndex(d=>d.key===tk);
+    const past=days.filter(d=>d.key<=tk);
+    const score=k=>past.filter(d=>d.st[k]).length;
+    const left=Math.max(0,Math.ceil((elfDate('12-24')-new Date(new Date().toDateString()))/86400000));
+    const next = ti>=0 ? days[ti+1] : (tk<days[0].key ? days[0] : null);
+    const kidMeter=KIDS.map((n,i)=>{ const sc=score('k'+i), tot=Math.max(1,past.length);
+      return `<div><small>${n} jóság-mérője</small><b>⭐ ${sc} / ${past.length}</b><div class="bar"><span style="width:${Math.round(sc/tot*100)}%"></span></div></div>`; }).join('');
+    const card=d=>{ const dt=elfDate(d.md), isT=d.key===tk, isP=d.key<tk, img=safeUrl(d.st.image);
+      return `<article class="eday ${isT?'today':''} ${isP?'past':''}" id="elf-${d.md}">
+        <div class="eday-h"><span class="dt">${dt.toLocaleDateString('hu-HU',{month:'long',day:'numeric'})}</span><span class="wd">${WD[dt.getDay()]}</span>
+          ${isT?'<span class="tag today">MA</span>':''}${d.tag?`<span class="tag">${esc(d.tag)}</span>`:''}
+          <button class="edit-btn" data-act="editElf" data-k="${d.md}" aria-label="Szerkesztés" title="Szerkesztés">✎</button></div>
+        <div class="eday-b">
+          ${img?`<img class="eday-img" src="${esc(img)}" alt="A manók aznapi jelenete">`:''}
+          <div class="ln"><b>📍</b> ${esc(d.hely)}</div>
+          <div class="ln"><b>😈</b> ${esc(d.csiny)}</div>
+          <div class="ln"><b>✅</b> ${esc(d.feladat)}</div>
+          ${d.kellek?`<div class="kell">🧺 Kellék: ${esc(d.kellek)}</div>`:''}
+          ${d.st.note?`<div class="note">📝 ${esc(d.st.note)}</div>`:''}
+        </div>
+        <div class="eday-f">
+          <button class="chk ${d.st.prep?'on':''}" data-act="elfFlag" data-k="${d.md}" data-f="prep">${d.st.prep?'✔':'○'} Előkészítve</button>
+          ${KIDS.map((n,i)=>`<button class="chk ${d.st['k'+i]?'on':''}" data-act="elfFlag" data-k="${d.md}" data-f="k${i}">${d.st['k'+i]?'⭐':'☆'} ${n}</button>`).join('')}
+        </div></article>`; };
+    box.innerHTML=`
+      <section class="elf-hero">
+        <h2>🧝 ${ELVES} – ${KIDS.join(' és ')} figyelői</h2>
+        <p>${left>0?`Még <b>${left}</b> nap Szentestéig. Minden reggel új helyen bújnak meg!`:'Ma van Szenteste – a manók hazaindulnak a Jézuskához. 🎄'}</p>
+        <div class="meter">${kidMeter}</div>
+      </section>
+      ${next?`<section class="elf-next"><h3>🌙 Ma este készítsd elő – ${elfDate(next.md).toLocaleDateString('hu-HU',{month:'long',day:'numeric'})} reggelre</h3>
+        <div>📍 <b>${esc(next.hely)}</b></div><div>😈 ${esc(next.csiny)}</div>
+        ${next.kellek?`<div class="kell">🧺 ${esc(next.kellek)}</div>`:''}
+        <div style="margin-top:8px"><button class="chk ${next.st.prep?'on':''}" data-act="elfFlag" data-k="${next.md}" data-f="prep">${next.st.prep?'✔ Előkészítve':'○ Jelöld, ha előkészítetted'}</button></div></section>`:''}
+      ${days.map(card).join('')}`;
+    if(!elfScrolled && !box.hidden && ti>=0){ elfScrolled=true; requestAnimationFrame(()=>document.getElementById('elf-'+days[ti].md)?.scrollIntoView({block:'start',behavior:'smooth'})); }
+  }
+  // Manónap szerkesztése
+  let ectx=null, elfImg='';
+  function setElfPreview(src){ elfImg=src||''; const pv=$('#elfPreview'); pv.style.display=src?'block':'none'; pv.style.backgroundImage=src?`url('${String(src).replace(/'/g,'%27')}')`:''; $('#clearElfImg').hidden=!src; }
+  bindPicker(['#elfCam','#elfFile'], setElfPreview);
+  function openElf(md){
+    const base=ELF_PLAN.find(x=>x.md===md), d=elfDay(base); ectx=d;
+    const f=$('#elfForm'); f.reset(); $('#elfErr').textContent='';
+    $('#elfDlgTitle').textContent='🧝 '+elfDate(md).toLocaleDateString('hu-HU',{month:'long',day:'numeric'});
+    ELF_FIELDS.forEach(k=>{ f[k].value=d[k]||''; f[k].placeholder=base[k]||''; });
+    f.note.value=d.st.note||''; setElfPreview(d.st.image||'');
+    $('#elfDlg').showModal();
+  }
+  $('#elfForm').addEventListener('submit',e=>{
+    e.preventDefault(); const f=e.target, base=ELF_PLAN.find(x=>x.md===ectx.md);
+    const st={...ectx.st};
+    ELF_FIELDS.forEach(k=>{ const v=f[k].value.trim(); if(v&&v!==base[k]) st[k]=v; else delete st[k]; });
+    st.note=f.note.value.trim(); st.image=elfImg;
+    write(async()=>fbPatch('/elf',{[ectx.key]:await enc(st)}),{btn:submitBtn(f),errEl:$('#elfErr'),dlg:$('#elfDlg')});
+  });
+  function toggleElf(md,flag,btn){
+    const d=elfDay(ELF_PLAN.find(x=>x.md===md)); const st={...d.st,[flag]:!d.st[flag]};
+    write(async()=>fbPatch('/elf',{[d.key]:await enc(st)}),{btn});
+  }
+  // Fülváltás (megjegyzi; #manok linkkel közvetlenül is nyitható)
+  function setTab(t){
+    if(t!=='elf') t='gifts';
+    $('#tabGifts').hidden=t!=='gifts'; $('#tabElf').hidden=t!=='elf';
+    document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+    $('#fab').hidden = t!=='gifts' || $('#fab').hidden;
+    document.body.classList.toggle('tab-elf',t==='elf');
+    ls.set('xmasGift.tab',t);
+    if(t==='elf'){ elfScrolled=false; renderElf(); }
+  }
+  setTab(location.hash==='#manok'?'elf':(ls.get('xmasGift.tab')||'gifts'));
 
   // ===================== Havazás =====================
   (function snow(){
