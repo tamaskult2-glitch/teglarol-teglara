@@ -871,7 +871,15 @@
         <div class="best-d ${stale?'stale':''}">${stale?`⚠ ${age} napos ár – érdemes újra megnézni`:`ellenőrizve: ${new Date(g.bestDate).toLocaleDateString('hu-HU',{month:'short',day:'numeric'})}`}
         ${g.bestUrl?` · <a href="${esc(g.bestUrl)}" target="_blank" rel="noopener noreferrer">ajánlat ↗</a>`:''}</div>`;
     }
-    return `<div class="best">${info}<div class="best-acts">
+    let auto='';
+    if(g.autoPrice){
+      const ad=(g.price!==''&&g.price!=null)?(+g.price - +g.autoPrice):null, aage=(Date.now()-(g.autoAt||0))/3600000;
+      auto=`<div class="best-v">🤖 Ár-figyelő: <b>${fmt(g.autoPrice)}</b>${g.autoShop?` · ${esc(g.autoShop)}`:''}
+        ${ad!=null&&ad!==0?`<span class="${ad>0?'save':'more'}">${ad>0?`−${fmt(ad)}`:`+${fmt(-ad)}`} a rögzítetthez képest</span>`:''}</div>
+        <div class="best-d ${aage>12?'stale':''}">találat: ${new Date(g.autoAt).toLocaleString('hu-HU',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}${aage>12?' · ⚠ régebbi mint 12 óra':''}
+        ${g.autoUrl?` · <a href="${esc(g.autoUrl)}" target="_blank" rel="noopener noreferrer">ajánlat ↗</a>`:''}${g.autoNote?`<br>${esc(g.autoNote)}`:''}</div>`;
+    }
+    return `<div class="best">${auto}${info}<div class="best-acts">
       <a class="pbtn" href="${esc(priceSearchUrl(g.title))}" target="_blank" rel="noopener noreferrer">🔎 Árukereső</a>
       <a class="pbtn" href="${esc(shopSearchUrl(g.title))}" target="_blank" rel="noopener noreferrer">🛒 Google</a>
       <button type="button" class="pbtn" data-act="bestEdit" data-p="${pid}" data-g="${g.id}">${has?'✎ Ár frissítése':'＋ Legolcsóbb ár'}</button></div></div>`;
@@ -1158,7 +1166,7 @@
     $('#stats').innerHTML=[
       ['Személyek',V.length],['Ajándékok',`${done} / ${count} beszerezve`],
       ['📋 Tervezett (minden ajándék)',`${fmt(planned)} <small style="font-size:.7em;color:var(--muted)">· ${count} db</small>`],['💳 Elköltve (megrendelt és tovább)',`${fmt(committed)} <small style="font-size:.7em;color:var(--muted)">· ${done} db</small>`],
-      ...(()=>{ let sv=0,n=0; V.forEach(p=>p.gifts.filter(g=>inScope(g)&&g.status==='otlet'&&g.bestPrice!==''&&g.bestPrice!=null&&g.price!==''&&g.price!=null).forEach(g=>{ const d=+g.price - +g.bestPrice; if(d>0){ sv+=d; n++; } }));
+      ...(()=>{ let sv=0,n=0; V.forEach(p=>p.gifts.filter(g=>inScope(g)&&g.status==='otlet'&&g.price!==''&&g.price!=null).forEach(g=>{ const c=[g.bestPrice,g.autoPrice].filter(x=>x!==''&&x!=null&&+x>0).map(Number); if(!c.length) return; const d=+g.price-Math.min(...c); if(d>0){ sv+=d; n++; } }));
         return sv>0?[['💡 Megtakarítható (ötleteknél)',`<span style="color:var(--green)">${fmt(sv)}</span> <small style="font-size:.7em;color:var(--muted)">· ${n} db</small>`]]:[]; })(),
       ['Összes keret',budget?fmt(budget):'—'],['Keret felett',over?`<span class="over-txt">${over} fő</span>`:'0 fő']
     ].map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
@@ -1199,7 +1207,7 @@
             <div class="giver">🎅 ${giverOf(g)?esc(giverOf(g)):'<i>ajándékozó nincs megadva</i>'}${shopOf(g)?` · 🏪 ${esc(shopOf(g))}`:''}</div>
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
             ${g.invoice?`<a class="inv" href="${esc(invUrl(g.invoice))}" target="_blank" rel="noopener noreferrer" title="${esc(g.invoice)}">🧾 Számla megnyitása</a>`:''}
-            ${g.status==='otlet'||g.bestPrice!=null&&g.bestPrice!==''?bestHtml(p.id,g):''}
+            ${g.status==='otlet'||(g.bestPrice!=null&&g.bestPrice!=='')||g.autoPrice?bestHtml(p.id,g):''}
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
               <button class="status s-${st.id}" ${isArchive()?'disabled style="cursor:default"':`data-act="cycle"`} data-p="${p.id}" data-g="${g.id}" title="Következő állapot">${st.label}</button>
@@ -1416,7 +1424,7 @@
     const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
     if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
       // A szerkesztőben nem szereplő mezők (legolcsóbb ár) megőrzése – különben mentéskor elveszne
-      const keep={bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0};
+      const keep={bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0,autoPrice:old.autoPrice||0,autoShop:old.autoShop||'',autoUrl:old.autoUrl||'',autoAt:old.autoAt||0,autoNote:old.autoNote||''};
       const val=await enc({...keep,...data,year:giftYear(old),created:old.created||Date.now()});
       if(pid===src) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:val}),opts);
       // Áthelyezés: törlés a régi helyről + létrehozás az újon EGYETLEN atomikus kérésben → nem lehet duplikátum vagy elveszett ajándék
@@ -1437,7 +1445,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
