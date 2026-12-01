@@ -1114,7 +1114,7 @@
     V.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
     $('#stats').innerHTML=[
       ['Személyek',V.length],['Ajándékok',`${done} / ${count} beszerezve`],
-      ['📋 Tervezett (minden ajándék)',fmt(planned)],['💳 Elköltve (megrendelt és tovább)',fmt(committed)],
+      ['📋 Tervezett (minden ajándék)',`${fmt(planned)} <small style="font-size:.7em;color:var(--muted)">· ${count} db</small>`],['💳 Elköltve (megrendelt és tovább)',`${fmt(committed)} <small style="font-size:.7em;color:var(--muted)">· ${done} db</small>`],
       ['Összes keret',budget?fmt(budget):'—'],['Keret felett',over?`<span class="over-txt">${over} fő</span>`:'0 fő']
     ].map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
@@ -1166,8 +1166,8 @@
         <div class="person-head">
           <h2>${esc(p.name)}</h2>
           <span class="sums">
-            <span class="pill" title="Minden ajándék ára, állapottól függetlenül">📋 Tervezett: <b>${fmt(t.planned)}</b></span>
-            <span class="pill spent" title="Állapot: Megrendelve, Megvéve, Becsomagolva, Átadva">💳 Elköltve: <b>${fmt(t.committed)}</b></span>
+            <span class="pill" title="Minden ajándék ára, állapottól függetlenül">📋 Tervezett: <b>${t.count} db · ${fmt(t.planned)}</b></span>
+            <span class="pill spent" title="Állapot: Megrendelve, Megvéve, Becsomagolva, Átadva">💳 Elköltve: <b>${t.done} db · ${fmt(t.committed)}</b></span>
             ${t.budget?`<span class="pill ${isOver?'over':''}" title="Keret – tervezett">🎯 Keret: <b>${fmt(t.budget)}</b> · ${isOver?'túllépés':'maradt'}: <b>${fmt(Math.abs(t.budget-t.planned))}</b></span>`:''}
           </span>
           <button class="no-archive" data-act="addGift" data-p="${p.id}">+ Ajándék</button>
