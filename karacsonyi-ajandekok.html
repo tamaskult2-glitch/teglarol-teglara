@@ -163,6 +163,11 @@
   .del-btn{min-width:44px;min-height:44px;font-size:1.1rem}
   .person-head .del-btn{order:40}
   .gift a{color:var(--green);font-size:.85rem;word-break:break-all}
+  .best{margin-top:4px;background:#f3f8f4;border:1px dashed #9bc9ad;border-radius:10px;padding:7px 9px;display:flex;flex-direction:column;gap:4px}
+  .best-v{font-size:.86rem}.best-v .save{display:inline-block;margin-left:4px;font-size:.76rem;font-weight:700;color:var(--green)}.best-v .more{display:inline-block;margin-left:4px;font-size:.76rem;color:var(--red)}
+  .best-d{font-size:.74rem;color:var(--muted)}.best-d.stale{color:#b86d22;font-weight:600}
+  .best-acts{display:flex;gap:5px;flex-wrap:wrap}
+  .pbtn{font-size:.76rem;padding:4px 9px;border-radius:999px;border:1px solid #cfe2d6;background:#fff;color:var(--green)!important;text-decoration:none;font-weight:600;cursor:pointer}
   .gift a.inv{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:#fff6df;border:1px solid #e3cf9f;color:#7a5a2a;border-radius:999px;padding:4px 10px;text-decoration:none;font-weight:600}
   .status{font-size:.75rem;padding:3px 8px;border-radius:999px;border:none;cursor:pointer}
   .s-otlet{background:#eee8de;color:#5b544a}
@@ -741,6 +746,24 @@
   </form>
 </dialog>
 
+<dialog id="bestDlg">
+  <form class="dlg" id="bestForm">
+    <h3 id="bestDlgTitle">💡 Legolcsóbb ár</h3>
+    <p class="hint" style="margin-top:0">A rögzített ár és link változatlan marad – ez egy külön, összehasonlító adat.</p>
+    <div class="grid2">
+      <div class="field"><label>Legolcsóbb ár (Ft) *</label><input name="bp" type="text" inputmode="numeric"></div>
+      <div class="field"><label>Hol (bolt)</label><input name="bs" list="shopList" maxlength="40"></div>
+    </div>
+    <div class="field"><label>Az ajánlat linkje</label><input name="bu" type="url" placeholder="https://… (bolt felismerése automatikus)"></div>
+    <div class="err" id="bestErr"></div>
+    <div class="actions">
+      <button type="button" data-act="bestClear" id="bestClear">Törlés</button>
+      <button type="button" data-close>Mégse</button>
+      <button class="primary" type="submit">Mentés</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="ideaDlg">
   <form class="dlg" id="ideaForm">
     <h3 id="ideaDlgTitle">Új ötlet</h3>
@@ -833,6 +856,26 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl = u => /^(https?:|data:image\/)/i.test(u||'') ? u : '';
+  // Legolcsóbb ár: kézzel rögzített ajánlat a rögzített ár MELLETT (az eredeti ár/link nem változik)
+  const priceSearchUrl=t=>'https://www.arukereso.hu/CategorySearch.php?st='+encodeURIComponent(t);
+  const shopSearchUrl=t=>'https://www.google.com/search?tbm=shop&q='+encodeURIComponent(t);
+  const BEST_STALE_DAYS=7;
+  function bestHtml(pid,g){
+    const has=g.bestPrice!==''&&g.bestPrice!=null;
+    let info='';
+    if(has){
+      const age=Math.floor((Date.now()-(g.bestDate||0))/86400000), stale=age>=BEST_STALE_DAYS;
+      const diff=(g.price!==''&&g.price!=null)?(+g.price - +g.bestPrice):null;
+      info=`<div class="best-v">💡 Legolcsóbb: <b>${fmt(g.bestPrice)}</b>${g.bestShop?` · ${esc(g.bestShop)}`:''}
+        ${diff!=null&&diff!==0?`<span class="${diff>0?'save':'more'}">${diff>0?`−${fmt(diff)}`:`+${fmt(-diff)}`} a rögzítetthez képest</span>`:''}</div>
+        <div class="best-d ${stale?'stale':''}">${stale?`⚠ ${age} napos ár – érdemes újra megnézni`:`ellenőrizve: ${new Date(g.bestDate).toLocaleDateString('hu-HU',{month:'short',day:'numeric'})}`}
+        ${g.bestUrl?` · <a href="${esc(g.bestUrl)}" target="_blank" rel="noopener noreferrer">ajánlat ↗</a>`:''}</div>`;
+    }
+    return `<div class="best">${info}<div class="best-acts">
+      <a class="pbtn" href="${esc(priceSearchUrl(g.title))}" target="_blank" rel="noopener noreferrer">🔎 Árukereső</a>
+      <a class="pbtn" href="${esc(shopSearchUrl(g.title))}" target="_blank" rel="noopener noreferrer">🛒 Google</a>
+      <button type="button" class="pbtn" data-act="bestEdit" data-p="${pid}" data-g="${g.id}">${has?'✎ Ár frissítése':'＋ Legolcsóbb ár'}</button></div></div>`;
+  }
   // Számla-hivatkozás: URL → közvetlenül; szöveg → Gmail-keresés
   const invUrl = v => /^https?:\/\//i.test(v) ? v : 'https://mail.google.com/mail/u/0/#search/'+encodeURIComponent(v);
   const host = u => { try{ return new URL(u).hostname.replace(/^www\./,''); }catch(_){ return 'link'; } };
@@ -1115,6 +1158,8 @@
     $('#stats').innerHTML=[
       ['Személyek',V.length],['Ajándékok',`${done} / ${count} beszerezve`],
       ['📋 Tervezett (minden ajándék)',`${fmt(planned)} <small style="font-size:.7em;color:var(--muted)">· ${count} db</small>`],['💳 Elköltve (megrendelt és tovább)',`${fmt(committed)} <small style="font-size:.7em;color:var(--muted)">· ${done} db</small>`],
+      ...(()=>{ let sv=0,n=0; V.forEach(p=>p.gifts.filter(g=>inScope(g)&&g.status==='otlet'&&g.bestPrice!==''&&g.bestPrice!=null&&g.price!==''&&g.price!=null).forEach(g=>{ const d=+g.price - +g.bestPrice; if(d>0){ sv+=d; n++; } }));
+        return sv>0?[['💡 Megtakarítható (ötleteknél)',`<span style="color:var(--green)">${fmt(sv)}</span> <small style="font-size:.7em;color:var(--muted)">· ${n} db</small>`]]:[]; })(),
       ['Összes keret',budget?fmt(budget):'—'],['Keret felett',over?`<span class="over-txt">${over} fő</span>`:'0 fő']
     ].map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
@@ -1154,6 +1199,7 @@
             <div class="giver">🎅 ${giverOf(g)?esc(giverOf(g)):'<i>ajándékozó nincs megadva</i>'}${shopOf(g)?` · 🏪 ${esc(shopOf(g))}`:''}</div>
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
             ${g.invoice?`<a class="inv" href="${esc(invUrl(g.invoice))}" target="_blank" rel="noopener noreferrer" title="${esc(g.invoice)}">🧾 Számla megnyitása</a>`:''}
+            ${g.status==='otlet'||g.bestPrice!=null&&g.bestPrice!==''?bestHtml(p.id,g):''}
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
               <button class="status s-${st.id}" ${isArchive()?'disabled style="cursor:default"':`data-act="cycle"`} data-p="${p.id}" data-g="${g.id}" title="Következő állapot">${st.label}</button>
@@ -1180,6 +1226,27 @@
       </article>`;
     }).join('');
   }
+
+  // ===================== Legolcsóbb ár rögzítése =====================
+  let bctx=null;
+  function openBest(pid,gid){
+    const g=findP(pid).gifts.find(x=>x.id===gid); bctx={pid,gid}; const f=$('#bestForm'); f.reset(); $('#bestErr').textContent='';
+    $('#bestDlgTitle').textContent='💡 Legolcsóbb ár – '+g.title;
+    f.bp.value=g.bestPrice??''; f.bs.value=g.bestShop||''; f.bu.value=g.bestUrl||''; $('#bestClear').hidden=g.bestPrice==null||g.bestPrice==='';
+    $('#bestDlg').showModal(); f.bp.focus();
+  }
+  $('#bestForm').bu.addEventListener('input',e=>{ const f=$('#bestForm'); if(!f.bs.value.trim()) f.bs.placeholder=shopFromLink(e.target.value.trim())||''; });
+  function saveBest(patch,btn,errEl){
+    const {pid,gid}=bctx, g=findP(pid).gifts.find(x=>x.id===gid); const {id,...rest}=g;
+    return write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,...patch})}),{btn,errEl,dlg:$('#bestDlg')});
+  }
+  $('#bestForm').addEventListener('submit',e=>{
+    e.preventDefault(); const f=e.target, err=$('#bestErr'), bp=parseNum(f.bp.value), bu=f.bu.value.trim();
+    err.textContent=(bp===''||Number.isNaN(bp)||bp<=0)?'Add meg a talált legolcsóbb árat.':(bu&&!/^https?:\/\//i.test(bu))?'A link http:// vagy https:// kezdetű legyen.':'';
+    if(err.textContent) return;
+    const bs=f.bs.value.trim()?canonShop(f.bs.value):(bu?shopFromLink(bu):'');
+    saveBest({bestPrice:bp,bestShop:bs,bestUrl:bu,bestDate:Date.now()},submitBtn(f),err);
+  });
 
   // ===================== Ötletbank =====================
   const openIdeas=new Set();
@@ -1348,7 +1415,9 @@
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
     const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
     if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
-      const val=await enc({...data,year:giftYear(old),created:old.created||Date.now()});
+      // A szerkesztőben nem szereplő mezők (legolcsóbb ár) megőrzése – különben mentéskor elveszne
+      const keep={bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0};
+      const val=await enc({...keep,...data,year:giftYear(old),created:old.created||Date.now()});
       if(pid===src) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:val}),opts);
       // Áthelyezés: törlés a régi helyről + létrehozás az újon EGYETLEN atomikus kérésben → nem lehet duplikátum vagy elveszett ajándék
       else write(()=>fbPatch('/persons',{[`${src}/gifts/${gid}`]:null,[`${pid}/gifts/${gid}`]:val}),opts).then(ok=>{ if(ok) toast(`✔ Áthelyezve: ${findP(pid)?.name||''}`); });
@@ -1368,7 +1437,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
@@ -1418,6 +1487,8 @@
       case 'clearElfImg': setElfPreview(''); break;
       case 'lgWho': { const c=lgCurrent(); if(c) lgDraft[c.day.key]=$('#lgPraise').value; lgWho=+b.dataset.v; renderElf(); break; }
       case 'lgChip': lgAddChip(+b.dataset.v); break;
+      case 'bestEdit': openBest(pid,gid); break;
+      case 'bestClear': if(confirm('Törlöd a rögzített legolcsóbb árat?')) saveBest({bestPrice:'',bestShop:'',bestUrl:'',bestDate:0},b,$('#bestErr')); break;
       case 'bookOpen': openBook(); break;
       case 'bookClose': closeBook(); break;
       case 'bookPrev': bookGo(-1); break;
