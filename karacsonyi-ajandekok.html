@@ -145,6 +145,22 @@
   .pill.over{background:#f6dede;color:var(--red)}
   .pill.spent{background:#dcefe4;color:var(--green)}
   .person-head .sums{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;order:50}
+  /* B nézet: gyűrűs kártyák + ajándékozói arány-sáv */
+  .ring-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-bottom:18px}
+  .rcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 10px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+  .rcard:hover{border-color:#bdb5a8}
+  .rcard .rn{font-weight:700;margin-top:2px}
+  .rcard .rl{font-size:.8rem;color:var(--muted)}.rcard .rl.sp{color:var(--green)}.rcard .rl.ov{color:var(--red);font-weight:600}
+  .gshare{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px}
+  .gbar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:#eee8de}
+  .gbar span{height:100%}.gbar span+span{border-left:2px solid #fff}
+  .glg{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
+  .glg button{font-size:.82rem;padding:5px 10px;border-radius:999px;background:#fff;display:inline-flex;align-items:center;gap:6px}
+  .glg button.sel{border-color:var(--green);background:#eef5f0;font-weight:600}
+  .glg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+  .glg small{color:var(--muted)}
+  .tbl-details{margin-bottom:16px}
+  .tbl-details>summary{cursor:pointer;font-size:.88rem;color:var(--muted);padding:6px 2px}
   .legend{font-size:.78rem;color:var(--muted);margin:-12px 0 16px;padding:0 4px}
   .gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px}
   .gift{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
@@ -666,10 +682,15 @@
   </div>
 
   <section class="summary" id="stats"></section>
+  <section id="ringCards" class="ring-cards"></section>
+  <h3 class="sect">🎅 Ki mennyiért vásárol</h3>
+  <section id="giverShare"></section>
+  <details class="tbl-details"><summary>📋 Részletes táblázatok</summary>
   <div class="table-wrap"><table id="sumTable"></table></div>
   <div class="legend">📋 <b>Tervezett</b> = minden ajándék ára, állapottól függetlenül · 💳 <b>Elköltve</b> = Megrendelve, Megvéve, Becsomagolva, Átadva állapotú ajándékok · <b>Maradék</b> = keret − tervezett</div>
-  <h3 class="sect">🎅 Ki mennyiért vásárol</h3>
+  <h3 class="sect">🎅 Ajándékozók táblázata</h3>
   <div class="table-wrap"><table id="giverTable"></table></div>
+  </details>
   <section id="persons"></section>
 </div>
 <div id="tabElf" hidden></div>
@@ -1142,6 +1163,29 @@
     }));
     return [...m.values()].sort((a,b)=>b.planned-a.planned);
   }
+  const GCOL=['#257de0','#f47230','#00b894','#f2a600','#ee7fac','#008a17','#6a4ce2','#ec4647'];
+  function ringSvg(pct,over,label){ const r=30,c=2*Math.PI*r,v=Math.max(0,Math.min(pct,1));
+    return `<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" fill="none" stroke="#eee8de" stroke-width="8"/>
+      ${v>0?`<circle cx="42" cy="42" r="${r}" fill="none" stroke="${over?'#b23a3a':'#2f6b4f'}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c*v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 42 42)"/>`:''}
+      <text x="42" y="${label?44:47}" text-anchor="middle" font-size="15" font-weight="700" fill="#1f2421">${Math.round(pct*100)}%</text>${label?`<text x="42" y="58" text-anchor="middle" font-size="9" fill="#6b726e">${label}</text>`:''}</svg>`; }
+  function renderRings(){
+    const V=vis();
+    $('#ringCards').innerHTML=V.length?V.map(p=>{ const t=totals(p), over=t.budget&&t.planned>t.budget;
+      // Kerettel: a keret kihasználtsága; keret nélkül: a beszerzett darabok aránya
+      const ring=t.budget?ringSvg(t.planned/t.budget,over,'keretből'):ringSvg(t.count?t.done/t.count:0,false,'kész');
+      return `<button type="button" class="rcard" data-act="jumpPerson" data-p="${p.id}" title="Ugrás: ${esc(p.name)}">${ring}
+        <div class="rn">${esc(p.name)}</div>
+        <div class="rl">📋 ${t.count} db · ${fmt(t.planned)}</div>
+        <div class="rl sp">💳 ${t.done} db · ${fmt(t.committed)}</div>
+        ${t.budget?`<div class="rl ${over?'ov':''}">${over?'Túllépés: '+fmt(t.planned-t.budget):'Maradt: '+fmt(t.budget-t.planned)}</div>`:'<div class="rl">nincs keret</div>'}
+      </button>`; }).join(''):'<div class="empty">Még nincs személy. Kezdd a „+ Személy” gombbal.</div>';
+    const rows=giverRows().filter(r=>r.planned>0||r.count>0), tot=rows.reduce((a,r)=>a+r.planned,0);
+    const order=allGivers(); const colOf=n=>{ const i=order.findIndex(x=>x.toLowerCase()===String(n).toLowerCase()); return i<0?'#b5ad9f':GCOL[i%GCOL.length]; };
+    $('#giverShare').innerHTML=rows.length?`<div class="gshare">
+      <div class="gbar">${rows.map(r=>`<span style="width:${tot?r.planned/tot*100:0}%;background:${r.key===NONE?'#c9c7bf':colOf(r.name)}" title="${esc(r.name)}: ${fmt(r.planned)}"></span>`).join('')}</div>
+      <div class="glg">${rows.map(r=>`<button type="button" class="${fGiver.value&&fGiver.value.toLowerCase()===String(r.key).toLowerCase()?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
+        <i style="background:${r.key===NONE?'#c9c7bf':colOf(r.name)}"></i>${esc(r.name)} <b>${fmt(r.planned)}</b><small>· ${tot?Math.round(r.planned/tot*100):0}% · 💳 ${fmt(r.committed)}</small></button>`).join('')}</div></div>`:'';
+  }
   function renderGivers(){
     const rows=giverRows();
     const tot=rows.reduce((a,r)=>a+r.planned,0);
@@ -1160,6 +1204,7 @@
   function render(){
     syncYearUi(); syncPersonUi(); syncGiverUi(); renderGivers(); renderIdeas();
     if(typeof renderElf==='function') renderElf();
+    syncShopUi(); renderRings();
     syncShopUi();
     [fPerson,fStatus,fGiver,fShop].forEach(x=>x.classList.toggle('on',!!x.value));
     fYear.classList.toggle('on',isArchive());
@@ -1492,6 +1537,7 @@
     const b=e.target.closest('[data-act]'); if(!b) return;
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
+      case 'jumpPerson': document.getElementById('p-'+pid)?.scrollIntoView({behavior:'smooth',block:'start'}); break;
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
       case 'tab': setTab(b.dataset.t,true); window.scrollTo({top:0}); break;
       case 'editElf': openElf(b.dataset.k); break;
