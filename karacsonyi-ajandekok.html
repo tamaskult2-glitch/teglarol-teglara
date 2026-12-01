@@ -1941,10 +1941,11 @@
     document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
     $('#fab').hidden = t!=='gifts' || $('#fab').hidden;
     document.body.classList.toggle('tab-elf',t==='elf');
-    ls.set('xmasGift.tab',t);
+    history.replaceState(null,'',t==='elf'?'#manok':location.pathname+location.search);
     if(t==='elf'){ elfScrolled=false; renderElf(); }
   }
-  setTab((location.hash==='#manok'||location.hash==='#mesekonyv')?'elf':(ls.get('xmasGift.tab')||'gifts'));
+  // Mindig az ajándéktervezővel nyílik; a Manók fül csak kifejezett linkkel (#manok, #mesekonyv)
+  setTab((location.hash==='#manok'||location.hash==='#mesekonyv')?'elf':'gifts');
 
   // ===================== Mesekönyv =====================
   // Élő könyv: minden megtörtént nap egy oldal (fotó vagy illusztráció + mesélhető szöveg).
