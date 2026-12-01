@@ -1384,7 +1384,7 @@
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
-      case 'tab': setTab(b.dataset.t); window.scrollTo({top:0}); break;
+      case 'tab': setTab(b.dataset.t,true); window.scrollTo({top:0}); break;
       case 'editElf': openElf(b.dataset.k); break;
       case 'elfFlag': toggleElf(b.dataset.k,b.dataset.f,b); break;
       case 'clearElfImg': setElfPreview(''); break;
@@ -1935,13 +1935,13 @@
     write(async()=>fbPatch('/elf',{[d.key]:await enc(st)}),{btn});
   }
   // Fülváltás (megjegyzi; #manok linkkel közvetlenül is nyitható)
-  function setTab(t){
+  function setTab(t,user){
     if(t!=='elf') t='gifts';
     $('#tabGifts').hidden=t!=='gifts'; $('#tabElf').hidden=t!=='elf';
     document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
     $('#fab').hidden = t!=='gifts' || $('#fab').hidden;
     document.body.classList.toggle('tab-elf',t==='elf');
-    history.replaceState(null,'',t==='elf'?'#manok':location.pathname+location.search);
+    if(user) history.replaceState(null,'',t==='elf'?'#manok':location.pathname+location.search);   // induláskor nem írja felül (#mesekonyv link!)
     if(t==='elf'){ elfScrolled=false; renderElf(); }
   }
   // Mindig az ajándéktervezővel nyílik; a Manók fül csak kifejezett linkkel (#manok, #mesekonyv)
