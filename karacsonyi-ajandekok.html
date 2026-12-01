@@ -1259,7 +1259,7 @@
   const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function updateHistory(){
     if(!gctx) return;
-    const box=$('#giftHistory'), p=findP(gctx.pid||$('#giftPerson').value);
+    const box=$('#giftHistory'), p=findP($('#giftPerson').value||gctx.pid);
     if(!p){ box.hidden=true; return; }
     const self=gctx.gid&&p.gifts.find(x=>x.id===gctx.gid);
     const myYear=self?giftYear(self):CUR_YEAR;
@@ -1276,12 +1276,11 @@
   function openGift(pid,gid,fromIdea,photo){
     gctx={pid:pid||null,gid:gid||null,fromIdea:fromIdea||null}; pendingImg=null;
     const f=$('#giftForm'); f.reset(); $('#giftErr').textContent='';
-    // Fotóból indítva: a címzettet itt kell kiválasztani (kötelező) – alapértelmezés a „Ki kapja” szűrő
-    $('#giftPersonField').hidden=!!pid;
-    if(!pid){
-      $('#giftPerson').innerHTML='<option value="">– válaszd ki –</option>'+persons.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-      $('#giftPerson').value=fPerson.value||'';
-    }
+    // „Kinek” mindig látszik és módosítható → az ajándék szabadon áthelyezhető másik személyhez.
+    // Fotóból indítva kötelező kiválasztani; alapértelmezés a „Ki kapja” szűrő.
+    $('#giftPersonField').hidden=false;
+    $('#giftPerson').innerHTML=(pid?'':'<option value="">– válaszd ki –</option>')+persons.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    $('#giftPerson').value=pid||fPerson.value||'';
     $('#giftDlgTitle').textContent=!pid?'📷 Új ajándék fotóból':(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
     if(photo){
       f.status.value='otlet'; pendingImg=photo; setPreview(photo);
@@ -1302,11 +1301,11 @@
     $('#giftDlg').showModal(); (!pid&&!$('#giftPerson').value?$('#giftPerson'):f.title).focus();
   }
   $('#giftForm').image.addEventListener('input',e=>{ if(e.target.value) pendingImg=null; setPreview(e.target.value||pendingImg); });
-  $('#giftForm').addEventListener('submit',e=>{
+  $('#giftForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.target, err=$('#giftErr'), title=f.title.value.trim(), price=parseNum(f.price.value), link=f.link.value.trim(), image=f.image.value.trim();
     const giver=canonGiver(f.giver.value);
-    const target=gctx.pid||$('#giftPerson').value;
+    const target=$('#giftPerson').value;
     err.textContent=!target?'Válaszd ki, kinek szól.'
       :!title?'A megnevezés kötelező.'
       :!giver?'Add meg, kitől kapja.'
@@ -1319,12 +1318,16 @@
     if(invoice&&f.status.value==='otlet'&&confirm('Van számla, de az állapot még „Ötlet”. Átállítsam „Megvéve”-re?')) f.status.value='megveve';
     const data={title,price,giver,status:f.status.value,link,invoice,image:image||pendingImg||'',note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
-    const {gid,fromIdea}=gctx, pid=target;
-    if(gid){ const old=findP(pid).gifts.find(x=>x.id===gid);
-      write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...data,year:giftYear(old),created:old.created||Date.now()})}),opts); }
+    const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
+    if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
+      const val=await enc({...data,year:giftYear(old),created:old.created||Date.now()});
+      if(pid===src) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:val}),opts);
+      // Áthelyezés: törlés a régi helyről + létrehozás az újon EGYETLEN atomikus kérésben → nem lehet duplikátum vagy elveszett ajándék
+      else write(()=>fbPatch('/persons',{[`${src}/gifts/${gid}`]:null,[`${pid}/gifts/${gid}`]:val}),opts).then(ok=>{ if(ok) toast(`✔ Áthelyezve: ${findP(pid)?.name||''}`); });
+    }
     else if(fromIdea){
       // Atomikus: az ajándék létrejön ÉS az ötlet törlődik egyetlen kérésben – nem maradhat duplikátum
-      write(async()=>fbPatch(`/persons/${pid}`,{[`gifts/${uid()}`]:await enc({...data,year:CUR_YEAR,created:Date.now()}),[`ideas/${fromIdea}`]:null}),opts);
+      write(async()=>fbPatch('/persons',{[`${pid}/gifts/${uid()}`]:await enc({...data,year:CUR_YEAR,created:Date.now()}),[`${src}/ideas/${fromIdea}`]:null}),opts);
     }
     else write(async()=>fbPatch(`/persons/${pid}/gifts`,{[uid()]:await enc({...data,year:CUR_YEAR,created:Date.now()})}),opts);
   });
