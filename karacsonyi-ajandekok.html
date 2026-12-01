@@ -143,6 +143,9 @@
   .person-head h2{margin:0;font-size:1.1rem;flex:1;min-width:140px}
   .pill{font-size:.78rem;padding:3px 9px;border-radius:999px;background:#efe9df}
   .pill.over{background:#f6dede;color:var(--red)}
+  .pill.spent{background:#dcefe4;color:var(--green)}
+  .person-head .sums{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;order:50}
+  .legend{font-size:.78rem;color:var(--muted);margin:-12px 0 16px;padding:0 4px}
   .gifts{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px}
   .gift{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
   .gift .img{aspect-ratio:4/3;background:#f1ede6 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#b5ad9f;font-size:2rem}
@@ -158,7 +161,7 @@
   .edit-btn{min-width:48px;min-height:44px;padding:4px 14px;font-size:1.35rem;line-height:1;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--green)}
   .edit-btn:hover,.edit-btn:active{border-color:var(--green);background:#eef5f0}
   .del-btn{min-width:44px;min-height:44px;font-size:1.1rem}
-  .person-head .del-btn{order:99}
+  .person-head .del-btn{order:40}
   .gift a{color:var(--green);font-size:.85rem;word-break:break-all}
   .gift a.inv{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;background:#fff6df;border:1px solid #e3cf9f;color:#7a5a2a;border-radius:999px;padding:4px 10px;text-decoration:none;font-weight:600}
   .status{font-size:.75rem;padding:3px 8px;border-radius:999px;border:none;cursor:pointer}
@@ -656,6 +659,7 @@
 
   <section class="summary" id="stats"></section>
   <div class="table-wrap"><table id="sumTable"></table></div>
+  <div class="legend">📋 <b>Tervezett</b> = minden ajándék ára, állapottól függetlenül · 💳 <b>Elköltve</b> = Megrendelve, Megvéve, Becsomagolva, Átadva állapotú ajándékok · <b>Maradék</b> = keret − tervezett</div>
   <h3 class="sect">🎅 Ki mennyiért vásárol</h3>
   <div class="table-wrap"><table id="giverTable"></table></div>
   <section id="persons"></section>
@@ -1110,7 +1114,7 @@
     V.forEach(p=>{const t=totals(p); planned+=t.planned; committed+=t.committed; budget+=t.budget; count+=t.count; done+=t.done; if(t.budget&&t.planned>t.budget) over++;});
     $('#stats').innerHTML=[
       ['Személyek',V.length],['Ajándékok',`${done} / ${count} beszerezve`],
-      ['Tervezett összeg',fmt(planned)],['Elköltve / lekötve',fmt(committed)],
+      ['📋 Tervezett (minden ajándék)',fmt(planned)],['💳 Elköltve (megrendelt és tovább)',fmt(committed)],
       ['Összes keret',budget?fmt(budget):'—'],['Keret felett',over?`<span class="over-txt">${over} fő</span>`:'0 fő']
     ].map(([k,v])=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
 
@@ -1161,7 +1165,11 @@
       return `<article class="person" id="p-${p.id}">
         <div class="person-head">
           <h2>${esc(p.name)}</h2>
-          <span class="pill ${isOver?'over':''}">${fmt(t.planned)}${t.budget?` / ${fmt(t.budget)}`:''}</span>
+          <span class="sums">
+            <span class="pill" title="Minden ajándék ára, állapottól függetlenül">📋 Tervezett: <b>${fmt(t.planned)}</b></span>
+            <span class="pill spent" title="Állapot: Megrendelve, Megvéve, Becsomagolva, Átadva">💳 Elköltve: <b>${fmt(t.committed)}</b></span>
+            ${t.budget?`<span class="pill ${isOver?'over':''}" title="Keret – tervezett">🎯 Keret: <b>${fmt(t.budget)}</b> · ${isOver?'túllépés':'maradt'}: <b>${fmt(Math.abs(t.budget-t.planned))}</b></span>`:''}
+          </span>
           <button class="no-archive" data-act="addGift" data-p="${p.id}">+ Ajándék</button>
           <button class="edit-btn" data-act="editPerson" data-p="${p.id}" title="Szerkesztés" aria-label="Szerkesztés">✎</button>
           ${canMove&&idx>0?`<button class="ghost" data-act="up" data-p="${p.id}" title="Fel">▲</button>`:''}
