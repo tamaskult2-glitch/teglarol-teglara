@@ -312,6 +312,9 @@
   .bk-top .bk-title{flex:1;text-align:center;font-family:Georgia,serif;font-size:1rem}
   .bk-top button,.bk-nav button{background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:999px;min-width:44px;min-height:44px;font-size:1.1rem}
   .bk-top button.on{background:#e3b54d;color:#1f2421}
+  .bk-voice{display:flex;align-items:center;gap:8px;padding:0 12px 6px;color:#f4ecd8;font-size:.82rem;flex-wrap:wrap}
+  .bk-voice select{width:auto;max-width:60vw;padding:4px 8px;font-size:.82rem;border-radius:8px}
+  .bk-vhint{opacity:.85}
   .bk-stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px 12px}
   .bk-page{width:100%;max-width:560px;max-height:100%;overflow:auto;background:#fffaf0;border-radius:14px;padding:18px 20px 22px;
     box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 1px #e9d9b4,inset 0 0 0 7px #fffaf0,inset 0 0 0 8px #d9a441;animation:bkIn .35s ease}
@@ -845,6 +848,10 @@
     <button type="button" data-act="bookClose" aria-label="Bezárás">✕</button>
     <span class="bk-title">📖 Elfie és Csipi kalandjai</span>
     <button type="button" data-act="bookRead" id="bkRead" aria-label="Felolvasás">🔊</button>
+  </div>
+  <div class="bk-voice" id="bkVoiceRow" hidden>
+    <label for="bkVoice">🗣 Hang:</label><select id="bkVoice"></select>
+    <span class="bk-vhint" id="bkVoiceHint"></span>
   </div>
   <div class="bk-stage" id="bkStage"></div>
   <div class="bk-nav">
@@ -2191,7 +2198,7 @@
     loadFixed(); if(!zeroImg&&KEY) dec(ELF_ZERO_ENC).then(o=>{ zeroImg=o.image||''; zeroLetter=o.letter||''; if(!$('#book').hidden){ bkP=bookPages(); bookRender(0); } }).catch(()=>{});
     bkP=bookPages(); bkI=Math.min(+(ls.get('xmasGift.bookPg')||0),bkP.length-1); if(bkI<0) bkI=0;
     $('#book').hidden=false; document.body.style.overflow='hidden';
-    $('#bkRead').hidden=!('speechSynthesis' in window);
+    $('#bkRead').hidden=!('speechSynthesis' in window); syncVoiceUi();
     history.replaceState(null,'','#mesekonyv'); bookRender(1);
   }
   function closeBook(){ stopSpeak(); $('#book').hidden=true; document.body.style.overflow=''; history.replaceState(null,'','#manok'); }
@@ -2199,14 +2206,43 @@
   // Felolvasás (a telefon magyar hangjával)
   function pageText(p){ if(p.cover) return `Elfie és Csipi karácsonyi kalandjai. ${KIDS.join(' és ')} házában.`;
     if(p.end) return $('#bkStage').innerText; return `${p.label}. ${p.title}. ${p.text}${p.quote?` A reggeli levélből: ${p.quote}`:''}`; }
+  // ---- Hangválasztás: a legjobb elérhető magyar hang (prémium/bővített/neurális előnyben) ----
+  const LS_VOICE='xmasGift.voice';
+  function voiceScore(v){ const n=v.name; let s=0;
+    if(/premium|prémium/i.test(n)) s+=6; if(/enhanced|bővített|továbbfejlesztett/i.test(n)) s+=5;
+    if(/natural|neural|online/i.test(n)) s+=6; if(/google/i.test(n)) s+=2; if(!v.localService) s+=1; if(/compact|eloquence/i.test(n)) s-=3;
+    return s; }
+  function huVoices(){ return (window.speechSynthesis?speechSynthesis.getVoices():[]).filter(v=>/^hu/i.test(v.lang)).sort((a,b)=>voiceScore(b)-voiceScore(a)); }
+  function currentVoice(){ const L=huVoices(), saved=ls.get(LS_VOICE); return L.find(v=>v.name===saved)||L[0]||null; }
+  function syncVoiceUi(){
+    const L=huVoices(), sel=$('#bkVoice'), row=$('#bkVoiceRow'), hint=$('#bkVoiceHint'); if(!sel) return;
+    const cur=currentVoice();
+    sel.innerHTML=L.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}${voiceScore(v)>=5?' ★':''}</option>`).join('');
+    if(cur) sel.value=cur.name;
+    row.hidden=!window.speechSynthesis;
+    hint.textContent=!L.length?'Nincs magyar hang telepítve a készüléken':(cur&&voiceScore(cur)<5?'Tipp: tölts le „bővített” vagy „prémium” magyar hangot':'');
+  }
+  if(window.speechSynthesis){ speechSynthesis.onvoiceschanged=syncVoiceUi; }
+  $('#bkVoice')?.addEventListener('change',e=>{ ls.set(LS_VOICE,e.target.value); if(bkSpeak) speakPage(); });
+  // Mondatonkénti felolvasás rövid szünetekkel – természetesebb ritmus, és lapozáskor azonnal megszakítható
+  let spkToken=0;
   function speakPage(){
     if(!window.speechSynthesis) return; speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(pageText(bkP[bkI]).replace(/[^\p{L}\p{N}\p{P}\s]/gu,''));
-    u.lang='hu-HU'; u.rate=.92; const hv=speechSynthesis.getVoices().find(v=>/^hu/i.test(v.lang)); if(hv) u.voice=hv;
-    u.onend=()=>{ if(bkSpeak&&bkI<bkP.length-1) setTimeout(()=>bookGo(1),900); else if(bkI>=bkP.length-1) stopSpeak(); };
-    speechSynthesis.speak(u);
+    const my=++spkToken, v=currentVoice();
+    const txt=pageText(bkP[bkI]).replace(/[^\p{L}\p{N}\p{P}\s]/gu,'').replace(/\s+/g,' ').trim();
+    // mondatvég: ! ? … vagy pont – de NEM sorszám utáni pont ("1. nap", "december 1.")
+    const parts=txt.split(/(?<=[!?…]|(?<!\d)\.)["”]?\s+/).map(x=>x.trim()).filter(Boolean);
+    let k=0;
+    const next=()=>{ if(my!==spkToken||!bkSpeak) return;
+      if(k>=parts.length){ if(bkI<bkP.length-1) setTimeout(()=>{ if(my===spkToken&&bkSpeak) bookGo(1); },1100); else stopSpeak(); return; }
+      const u=new SpeechSynthesisUtterance(parts[k++]); u.lang='hu-HU'; if(v) u.voice=v;
+      u.rate=.88; u.pitch=1.04;
+      u.onend=()=>setTimeout(next, /[.!?…]$/.test(parts[k-1])?380:200);
+      u.onerror=()=>setTimeout(next,200);
+      speechSynthesis.speak(u); };
+    next();
   }
-  function stopSpeak(){ bkSpeak=false; $('#bkRead').classList.remove('on'); $('#bkRead').textContent='🔊'; if(window.speechSynthesis) speechSynthesis.cancel(); }
+  function stopSpeak(){ spkToken++; bkSpeak=false; $('#bkRead').classList.remove('on'); $('#bkRead').textContent='🔊'; if(window.speechSynthesis) speechSynthesis.cancel(); }
   function toggleSpeak(){ if(bkSpeak){ stopSpeak(); return; } bkSpeak=true; $('#bkRead').classList.add('on'); $('#bkRead').textContent='⏸'; speakPage(); }
   // Lapozás húzással és billentyűvel
   (()=>{ let x0=null; const st=$('#bkStage');
