@@ -167,6 +167,14 @@
   .bal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
   .bal div{background:#faf8f4;border-radius:10px;padding:8px 10px;font-size:.82rem;color:var(--muted)}
   .bal b{display:block;color:var(--ink);font-size:.95rem}.bal .pos{color:var(--green)}.bal .neg{color:var(--red)}
+  .sd-pick{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:2px 0 10px;flex-wrap:wrap}.sd-pick select{width:auto;flex:1;min-width:180px}
+  .sd-sum{font-size:.88rem;margin:4px 0 10px}.sd-sum .neg{color:var(--red)}.sd-sum .pos{color:var(--green)}
+  .sd-grp{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+  .sd-h{background:#faf8f4;padding:8px 10px;font-size:.9rem;display:flex;justify-content:space-between;gap:8px}.sd-h span{color:var(--muted);font-size:.82rem}
+  .sd-it{padding:9px 10px;border-top:1px solid var(--line)}.sd-it.paid{background:#f3f8f4}.sd-it.paid .sd-t b{text-decoration:line-through;text-decoration-color:#9bc9ad}
+  .sd-t{font-size:.92rem}.sd-t span{color:var(--muted);font-size:.82rem}
+  .sd-m{font-size:.84rem;color:var(--muted);margin:2px 0 6px}.sd-m b{color:var(--ink)}
+  .sd-a{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sd-note{flex:1;min-width:160px;font-size:.84rem;padding:6px 9px}
   .settle .warn{font-size:.8rem;color:#b86d22;margin-top:8px}
   .tbl-details{margin-bottom:16px}
   .tbl-details>summary{cursor:pointer;font-size:.88rem;color:var(--muted);padding:6px 2px}
@@ -1211,26 +1219,62 @@
   }
   // Elszámolás: megvett (Megrendelve és tovább) ajándékok ára egyenlően az ajándékozók között → ki mennyit fizet a vevőnek.
   // Csak az év szűrő hat rá (a többi szűrő a nézetet szűkíti, a tartozást nem).
+  let settleWho='', settleItems=[], settleDisp=new Map();
+  document.addEventListener('change',e=>{
+    if(e.target.id==='settleWho'){ settleWho=e.target.value; renderSettle(); }
+    if(e.target.classList&&e.target.classList.contains('sd-note')){ const t=e.target; saveSettle(t.dataset.p,t.dataset.g,t.dataset.k,{note:t.value.trim()}); }
+  });
+  function saveSettle(pid,gid,k,patch,btn){
+    const p=findP(pid), g=p&&p.gifts.find(x=>x.id===gid); if(!g) return;
+    const {id,...rest}=g, paid={...(g.paid||{})}; paid[k]={...(paid[k]||{}),...patch,at:Date.now()};
+    write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,paid})}),{btn});
+  }
   function renderSettle(){
     const debt=new Map(), bal=new Map(), add=(m,k,v)=>m.set(k,(m.get(k)||0)+v);
     let noBuyer=0, kozos=0, used=0;
     const disp=new Map(); const nm=n=>{ const k=n.toLowerCase(); if(!disp.has(k)) disp.set(k,n); return k; };
+    const items=[];   // tételes: {debtor, creditor, gift, person, share, n, paid}
     persons.forEach(p=>p.gifts.filter(g=>yearMatch(g)&&COMMITTED.has(g.status)&&+g.price>0).forEach(g=>{
       const L=giversOf(g); if(!L.length) return;
       if(!g.buyer){ if(L.length>1) noBuyer++; return; }
       if(L.some(n=>/^közös$/i.test(n))) { kozos++; return; }
       used++;
       const b=nm(g.buyer), share=+g.price/L.length;
-      add(bal,b,+g.price);                                       // kifizette
-      L.forEach(n=>{ const k=nm(n); add(bal,k,-share); if(k!==b) add(debt,`${k}|${b}`,share); });
+      L.forEach(n=>{ const k=nm(n); if(k===b) return;
+        const pd=(g.paid||{})[k]||{};
+        items.push({debtor:k,creditor:b,g,p,share,n:L.length,paid:!!pd.done,note:pd.note||''});
+        if(pd.done) return;                                        // kifizetve / kompenzálva → kimarad a hátralékból
+        add(debt,`${k}|${b}`,share); add(bal,b,share); add(bal,k,-share); });
     }));
+    settleItems=items; settleDisp=disp;
     const tr=[], seen=new Set();
     debt.forEach((v,key)=>{ if(seen.has(key)) return; const [a,b]=key.split('|'), back=debt.get(`${b}|${a}`)||0; seen.add(key); seen.add(`${b}|${a}`);
       const net=v-back; if(Math.abs(net)>=1) tr.push(net>0?{from:a,to:b,v:net}:{from:b,to:a,v:-net}); });
     tr.sort((x,y)=>y.v-x.v);
     const box=$('#settle');
     if(!used&&!noBuyer&&!kozos){ box.innerHTML=''; return; }
+    const debtors=[...new Set(items.map(i=>i.debtor))].sort((a,b)=>disp.get(a).localeCompare(disp.get(b),'hu'));
+    if(settleWho&&!debtors.includes(settleWho)) settleWho='';
+    let detail='';
+    if(settleWho){
+      const mine=items.filter(i=>i.debtor===settleWho), open=mine.filter(i=>!i.paid).reduce((a,i)=>a+i.share,0), done=mine.filter(i=>i.paid).reduce((a,i)=>a+i.share,0);
+      const back=items.filter(i=>i.creditor===settleWho&&!i.paid).reduce((a,i)=>a+i.share,0);
+      const byCred=new Map(); mine.forEach(i=>{ if(!byCred.has(i.creditor)) byCred.set(i.creditor,[]); byCred.get(i.creditor).push(i); });
+      detail=`<div class="sd-sum">Hátralék: <b class="neg">${fmt(open)}</b> · Rendezve: <b class="pos">${fmt(done)}</b>${back>0?` · Neki tartoznak: <b>${fmt(back)}</b>`:''}</div>
+        ${[...byCred.entries()].map(([cr,L])=>{ const o=L.filter(i=>!i.paid).reduce((a,i)=>a+i.share,0);
+          return `<div class="sd-grp"><div class="sd-h">→ <b>${esc(disp.get(cr))}</b> részére <span>${o>0?`még ${fmt(o)}`:'✔ rendezve'}</span></div>
+          ${L.map(i=>`<div class="sd-it ${i.paid?'paid':''}">
+            <div class="sd-t"><b>${esc(i.g.title)}</b> <span>· ${esc(i.p.name)} ajándéka</span></div>
+            <div class="sd-m">${fmt(i.g.price)} · ${i.n} részre (1/${i.n}) → <b>${fmt(i.share)}</b></div>
+            <div class="sd-a">
+              <button type="button" class="chk ${i.paid?'on':''}" data-act="settlePaid" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}">${i.paid?'✅ Fizetve':'☐ Fizetve'}</button>
+              <input class="sd-note" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}" value="${esc(i.note)}" maxlength="160" placeholder="Megjegyzés – pl. mással kompenzálva: vacsora">
+            </div></div>`).join('')}</div>`; }).join('')}`;
+    }
     box.innerHTML=`<div class="settle"><h4>🤝 Elszámolás ${isArchive()?`(${selYear()})`:''}</h4>
+      ${debtors.length?`<label class="sd-pick">🔎 Ki fizet? <select id="settleWho"><option value="">– válassz személyt a tételes listához –</option>${debtors.map(d=>`<option value="${esc(d)}" ${d===settleWho?'selected':''}>${esc(disp.get(d))}</option>`).join('')}</select></label>`:''}
+      ${detail}
+      ${settleWho?'<h4 style="margin-top:14px">Összesítve</h4>':''}
       ${tr.length?tr.map(t=>`<div class="tr">👤 <b>${esc(disp.get(t.from))}</b><span class="arr">→ fizet →</span><b>${esc(disp.get(t.to))}</b><span class="amt">${fmt(t.v)}</span></div>`).join(''):'<div class="tr">✔ Nincs kiegyenlítendő tartozás.</div>'}
       ${bal.size?`<div class="bal">${[...bal.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div>${esc(disp.get(k))}<b class="${v>0.5?'pos':v<-0.5?'neg':''}">${v>0.5?'+':''}${fmt(v)}</b>${v>0.5?'jár neki':v<-0.5?'fizetnie kell':'rendezve'}</div>`).join('')}</div>`:''}
       ${noBuyer?`<div class="warn">⚠ ${noBuyer} megvett, több ajándékozós ajándéknál nincs megadva, ki vette meg – ezek nem szerepelnek az elszámolásban.</div>`:''}
@@ -1526,7 +1570,7 @@
     const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
     if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
       // A szerkesztőben nem szereplő mezők (legolcsóbb ár) megőrzése – különben mentéskor elveszne
-      const keep={bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0,autoPrice:old.autoPrice||0,autoShop:old.autoShop||'',autoUrl:old.autoUrl||'',autoAt:old.autoAt||0,autoNote:old.autoNote||''};
+      const keep={paid:old.paid||{},bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0,autoPrice:old.autoPrice||0,autoShop:old.autoShop||'',autoUrl:old.autoUrl||'',autoAt:old.autoAt||0,autoNote:old.autoNote||''};
       const val=await enc({...keep,...data,year:giftYear(old),created:old.created||Date.now()});
       if(pid===src) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:val}),opts);
       // Áthelyezés: törlés a régi helyről + létrehozás az újon EGYETLEN atomikus kérésben → nem lehet duplikátum vagy elveszett ajándék
@@ -1547,7 +1591,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({paid:g.paid||{},buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
@@ -1590,6 +1634,8 @@
     const b=e.target.closest('[data-act]'); if(!b) return;
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
+      case 'settlePaid': { const g=findP(pid)?.gifts.find(x=>x.id===gid), k=b.dataset.k, cur=!!((g?.paid||{})[k]||{}).done;
+        saveSettle(pid,gid,k,{done:!cur},b); break; }
       case 'jumpPerson': document.getElementById('p-'+pid)?.scrollIntoView({behavior:'smooth',block:'start'}); break;
       case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
       case 'tab': setTab(b.dataset.t,true); window.scrollTo({top:0}); break;
