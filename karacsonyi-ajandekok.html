@@ -167,7 +167,11 @@
   .bal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
   .bal div{background:#faf8f4;border-radius:10px;padding:8px 10px;font-size:.82rem;color:var(--muted)}
   .bal b{display:block;color:var(--ink);font-size:.95rem}.bal .pos{color:var(--green)}.bal .neg{color:var(--red)}
-  .sd-pick{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:2px 0 10px;flex-wrap:wrap}.sd-pick select{width:auto;flex:1;min-width:180px}
+  .sd-pick{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:2px 0 10px;flex-wrap:wrap}.sd-pick small{color:var(--muted);width:100%}
+  .sd-chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:.88rem;min-height:36px;cursor:pointer}
+  .sd-chip.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  .sd-who{margin-bottom:6px}.sd-wh{font-weight:700;margin:12px 0 2px;font-size:.95rem}.sd-tot{background:#faf8f4;border-radius:10px;padding:7px 10px}
+  .sd-from{color:var(--muted)!important;font-size:inherit!important}
   .sd-sum{font-size:.88rem;margin:4px 0 10px}.sd-sum .neg{color:var(--red)}.sd-sum .pos{color:var(--green)}
   .sd-grp{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
   .sd-h{background:#faf8f4;padding:8px 10px;font-size:.9rem;display:flex;justify-content:space-between;gap:8px}.sd-h span{color:var(--muted);font-size:.82rem}
@@ -1219,9 +1223,8 @@
   }
   // Elszámolás: megvett (Megrendelve és tovább) ajándékok ára egyenlően az ajándékozók között → ki mennyit fizet a vevőnek.
   // Csak az év szűrő hat rá (a többi szűrő a nézetet szűkíti, a tartozást nem).
-  let settleWho='', settleItems=[], settleDisp=new Map();
+  let settleSel=new Set(), settleItems=[], settleDisp=new Map();
   document.addEventListener('change',e=>{
-    if(e.target.id==='settleWho'){ settleWho=e.target.value; renderSettle(); }
     if(e.target.classList&&e.target.classList.contains('sd-note')){ const t=e.target; saveSettle(t.dataset.p,t.dataset.g,t.dataset.k,{note:t.value.trim()}); }
   });
   function saveSettle(pid,gid,k,patch,btn){
@@ -1254,27 +1257,33 @@
     const box=$('#settle');
     if(!used&&!noBuyer&&!kozos){ box.innerHTML=''; return; }
     const debtors=[...new Set(items.map(i=>i.debtor))].sort((a,b)=>disp.get(a).localeCompare(disp.get(b),'hu'));
-    if(settleWho&&!debtors.includes(settleWho)) settleWho='';
-    let detail='';
-    if(settleWho){
-      const mine=items.filter(i=>i.debtor===settleWho), open=mine.filter(i=>!i.paid).reduce((a,i)=>a+i.share,0), done=mine.filter(i=>i.paid).reduce((a,i)=>a+i.share,0);
-      const back=items.filter(i=>i.creditor===settleWho&&!i.paid).reduce((a,i)=>a+i.share,0);
+    [...settleSel].forEach(d=>{ if(!debtors.includes(d)) settleSel.delete(d); });
+    const sel=debtors.filter(d=>settleSel.has(d)), multi=sel.length>1;
+    const sum=(L,f)=>L.filter(f).reduce((a,i)=>a+i.share,0);
+    const detail=sel.map(who=>{
+      const mine=items.filter(i=>i.debtor===who), open=sum(mine,i=>!i.paid), done=sum(mine,i=>i.paid);
+      const back=sum(items,i=>i.creditor===who&&!i.paid);
       const byCred=new Map(); mine.forEach(i=>{ if(!byCred.has(i.creditor)) byCred.set(i.creditor,[]); byCred.get(i.creditor).push(i); });
-      detail=`<div class="sd-sum">Hátralék: <b class="neg">${fmt(open)}</b> · Rendezve: <b class="pos">${fmt(done)}</b>${back>0?` · Neki tartoznak: <b>${fmt(back)}</b>`:''}</div>
-        ${[...byCred.entries()].map(([cr,L])=>{ const o=L.filter(i=>!i.paid).reduce((a,i)=>a+i.share,0);
-          return `<div class="sd-grp"><div class="sd-h">→ <b>${esc(disp.get(cr))}</b> részére <span>${o>0?`még ${fmt(o)}`:'✔ rendezve'}</span></div>
+      return `<div class="sd-who">${multi?`<div class="sd-wh">👤 ${esc(disp.get(who))}</div>`:''}
+        <div class="sd-sum">Hátralék: <b class="neg">${fmt(open)}</b> · Rendezve: <b class="pos">${fmt(done)}</b>${back>0?` · Neki tartoznak: <b>${fmt(back)}</b>`:''}</div>
+        ${[...byCred.entries()].map(([cr,L])=>{ const o=sum(L,i=>!i.paid);
+          return `<div class="sd-grp"><div class="sd-h"><span class="sd-from">${esc(disp.get(who))}</span> → <b>${esc(disp.get(cr))}</b> részére <span>${o>0?`még ${fmt(o)}`:'✔ rendezve'}</span></div>
           ${L.map(i=>`<div class="sd-it ${i.paid?'paid':''}">
             <div class="sd-t"><b>${esc(i.g.title)}</b> <span>· ${esc(i.p.name)} ajándéka</span></div>
             <div class="sd-m">${fmt(i.g.price)} · ${i.n} részre (1/${i.n}) → <b>${fmt(i.share)}</b></div>
             <div class="sd-a">
               <button type="button" class="chk ${i.paid?'on':''}" data-act="settlePaid" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}">${i.paid?'✅ Fizetve':'☐ Fizetve'}</button>
               <input class="sd-note" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}" value="${esc(i.note)}" maxlength="160" placeholder="Megjegyzés – pl. mással kompenzálva: vacsora">
-            </div></div>`).join('')}</div>`; }).join('')}`;
-    }
+            </div></div>`).join('')}</div>`; }).join('')}</div>`; }).join('');
+    const tot=multi?(()=>{ const m=items.filter(i=>settleSel.has(i.debtor)); return `<div class="sd-sum sd-tot">Kijelöltek összesen – Hátralék: <b class="neg">${fmt(sum(m,i=>!i.paid))}</b> · Rendezve: <b class="pos">${fmt(sum(m,i=>i.paid))}</b></div>`; })():'';
+    const all=debtors.length&&sel.length===debtors.length;
     box.innerHTML=`<div class="settle"><h4>🤝 Elszámolás ${isArchive()?`(${selYear()})`:''}</h4>
-      ${debtors.length?`<label class="sd-pick">🔎 Ki fizet? <select id="settleWho"><option value="">– válassz személyt a tételes listához –</option>${debtors.map(d=>`<option value="${esc(d)}" ${d===settleWho?'selected':''}>${esc(disp.get(d))}</option>`).join('')}</select></label>`:''}
-      ${detail}
-      ${settleWho?'<h4 style="margin-top:14px">Összesítve</h4>':''}
+      ${debtors.length?`<div class="sd-pick"><span>🔎 Ki fizet?</span>
+        <button type="button" class="sd-chip ${all?'on':''}" data-act="settleWho" data-k="*">${all?'✔ ':''}Mindenki</button>
+        ${debtors.map(d=>`<button type="button" class="sd-chip ${settleSel.has(d)?'on':''}" data-act="settleWho" data-k="${esc(d)}">${settleSel.has(d)?'✔ ':''}${esc(disp.get(d))}</button>`).join('')}
+        ${sel.length?'':'<small>Koppints egy vagy több névre a tételes listához.</small>'}</div>`:''}
+      ${tot}${detail}
+      ${sel.length?'<h4 style="margin-top:14px">Összesítve</h4>':''}
       ${tr.length?tr.map(t=>`<div class="tr">👤 <b>${esc(disp.get(t.from))}</b><span class="arr">→ fizet →</span><b>${esc(disp.get(t.to))}</b><span class="amt">${fmt(t.v)}</span></div>`).join(''):'<div class="tr">✔ Nincs kiegyenlítendő tartozás.</div>'}
       ${bal.size?`<div class="bal">${[...bal.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div>${esc(disp.get(k))}<b class="${v>0.5?'pos':v<-0.5?'neg':''}">${v>0.5?'+':''}${fmt(v)}</b>${v>0.5?'jár neki':v<-0.5?'fizetnie kell':'rendezve'}</div>`).join('')}</div>`:''}
       ${noBuyer?`<div class="warn">⚠ ${noBuyer} megvett, több ajándékozós ajándéknál nincs megadva, ki vette meg – ezek nem szerepelnek az elszámolásban.</div>`:''}
@@ -1634,6 +1643,10 @@
     const b=e.target.closest('[data-act]'); if(!b) return;
     const {act,p:pid,g:gid}=b.dataset, p=pid&&findP(pid), i=p?persons.indexOf(p):-1;
     switch(act){
+      case 'settleWho': { const k=b.dataset.k;
+        if(k==='*'){ const all=settleDisp.size&&[...new Set(settleItems.map(i=>i.debtor))].every(d=>settleSel.has(d)); settleSel=all?new Set():new Set(settleItems.map(i=>i.debtor)); }
+        else settleSel.has(k)?settleSel.delete(k):settleSel.add(k);
+        renderSettle(); break; }
       case 'settlePaid': { const g=findP(pid)?.gifts.find(x=>x.id===gid), k=b.dataset.k, cur=!!((g?.paid||{})[k]||{}).done;
         saveSettle(pid,gid,k,{done:!cur},b); break; }
       case 'jumpPerson': document.getElementById('p-'+pid)?.scrollIntoView({behavior:'smooth',block:'start'}); break;
