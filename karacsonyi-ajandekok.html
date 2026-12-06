@@ -370,7 +370,7 @@
 
 <!-- Belépés -->
 <div id="gate">
-  <form id="gateForm" autocomplete="off">
+  <form id="gateForm" autocomplete="off" onsubmit="return false">
     <div style="font-size:2.4rem">🎄</div>
     <h2>Ajándéktervező</h2>
     <p>Az oldal kóddal védett.</p>
@@ -887,6 +887,13 @@
 
 <div id="toast"></div>
 
+<script>
+  // őr: ha a fő script nem indul el (pl. túl régi böngésző), legyen érthető hibaüzenet, ne néma „nem enged be”
+  window.addEventListener('error',function(e){ var el=document.getElementById('gateErr');
+    if(el&&!window.__appOk) el.textContent='Az oldal nem tudott elindulni ezen a böngészőn ('+(e.message||'hiba')+'). Frissítsd az iPadOS-t / iOS-t, vagy próbáld másik böngészővel.'; });
+  window.addEventListener('load',function(){ var el=document.getElementById('gateErr');
+    if(el&&!window.__appOk&&!el.textContent) el.textContent='Az oldal nem tudott elindulni ezen a böngészőn. Frissítsd a rendszert, vagy próbáld másik böngészővel.'; });
+</script>
 <script>
 (() => {
   // ===================== Konfig =====================
@@ -2336,7 +2343,12 @@
     const my=++spkToken, v=currentVoice();
     const txt=pageText(bkP[bkI]).replace(/[^\p{L}\p{N}\p{P}\s]/gu,'').replace(/\s+/g,' ').trim();
     // mondatvég: ! ? … vagy pont – de NEM sorszám utáni pont ("1. nap", "december 1.")
-    const parts=txt.split(/(?<=[!?…]|(?<!\d)\.)["”]?\s+/).map(x=>x.trim()).filter(Boolean);
+    // lookbehind NÉLKÜL (régebbi iPad/iPhone Safari nem ismeri, az egész oldalt megölné)
+    const parts=[]; { const re=/[!?….]["”]?\s+/g; let last=0, m;
+      while((m=re.exec(txt))){ if(m[0][0]==='.'&&/\d$/.test(txt.slice(0,m.index))) continue;
+        parts.push(txt.slice(last,m.index+m[0].length).trim()); last=m.index+m[0].length; }
+      parts.push(txt.slice(last).trim()); }
+    for(let j=parts.length-1;j>=0;j--) if(!parts[j]) parts.splice(j,1);
     let k=0;
     const next=()=>{ if(my!==spkToken||!bkSpeak) return;
       if(k>=parts.length){ if(bkI<bkP.length-1) setTimeout(()=>{ if(my===spkToken&&bkSpeak) bookGo(1); },1100); else stopSpeak(); return; }
@@ -2376,6 +2388,7 @@
   if(saved){ unlock(saved,false).then(ok=>{ if(!ok){ ss.del(SS_CODE); ls.del(LS_CODE); } }).catch(()=>{}); }
   else $('#gateForm').code.focus();
 })();
+  window.__appOk=true;
 </script>
 </body>
 </html>
