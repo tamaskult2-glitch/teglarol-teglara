@@ -255,6 +255,20 @@
   .dlg h3{margin:0 0 12px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .field{margin-bottom:10px}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:8px}
+  .thumbs:empty{display:none}
+  .th-it{position:relative;aspect-ratio:1;border-radius:10px;background:#f1ede6 center/cover no-repeat;border:2px solid transparent;cursor:pointer}
+  .th-it.cover{border-color:var(--gold,#d9a441)}
+  .th-it .star{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#ffd76a;border-radius:999px;font-size:.7rem;padding:1px 6px}
+  .th-it .x{position:absolute;right:3px;top:3px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;font-size:.9rem;line-height:1;padding:0}
+  .gift .img{position:relative;cursor:zoom-in}
+  .gift .img .imgn{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;font-size:.75rem;padding:2px 8px}
+  #lightbox{position:fixed;inset:0;z-index:300;background:rgba(10,10,10,.92);display:flex;align-items:center;justify-content:center}
+  #lightbox img{max-width:94vw;max-height:84vh;border-radius:8px;object-fit:contain}
+  .lb-x{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px}
+  .lb-x,.lb-nav{background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:999px;min-width:46px;min-height:46px;font-size:1.4rem}
+  .lb-nav{position:absolute;top:50%;transform:translateY(-50%)}.lb-prev{left:8px}.lb-next{right:8px}
+  .lb-cnt{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));color:#fff;font-size:.9rem}
   .preview{width:100%;aspect-ratio:4/3;border-radius:10px;background:#f1ede6 center/cover no-repeat;border:1px dashed var(--line);margin-top:6px;display:none}
   .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
   .err{color:var(--red);font-size:.82rem;min-height:1.1em}
@@ -758,14 +772,14 @@
     <div class="field"><label>🧾 Számla / visszaigazoló e-mail</label><input name="invoice" maxlength="400" autocomplete="off" placeholder="E-mail link, vagy keresőszó: pl. alza 12345678">
       <div class="hint">Linket bemásolva azt nyitja meg. Szöveget írva (rendelésszám, bolt neve) a Gmailben keres rá.</div></div>
     <div class="field">
-      <label>Kép URL</label><input name="image" type="url" placeholder="https://.../kep.jpg">
-      <div class="hint">…vagy fényképezd le / válassz képet (kicsinyítve, titkosítva tárolódik):</div>
+      <label>🖼 Képek <span id="imgCount" class="muted"></span></label>
       <div class="pickrow">
         <label class="pick">📷 Fotó<input type="file" id="imgCam" accept="image/*" capture="environment" hidden></label>
-        <label class="pick">🖼 Galéria<input type="file" id="imgFile" accept="image/*" hidden></label>
-        <button type="button" class="pick" data-act="clearImg" id="clearImg" hidden>✕ Kép törlése</button>
+        <label class="pick">🖼 Galéria (több is)<input type="file" id="imgFile" accept="image/*" multiple hidden></label>
       </div>
-      <div class="preview" id="imgPreview"></div>
+      <div class="thumbs" id="imgThumbs"></div>
+      <div class="hint">Az első kép a borítókép – koppints egy másikra a ★-hoz. Legfeljebb 6 kép; kicsinyítve, titkosítva tárolódnak.</div>
+      <input name="image" type="url" placeholder="…vagy kép URL hozzáadása: https://.../kep.jpg" style="margin-top:6px">
     </div>
     <div class="field"><label>Megjegyzés</label><textarea name="note" maxlength="500" placeholder="méret, szín, hol kapható…"></textarea></div>
     <div class="err" id="giftErr"></div>
@@ -890,6 +904,14 @@
     <span id="bkPg"></span>
     <button type="button" data-act="bookNext" aria-label="Következő oldal">›</button>
   </div>
+</div>
+
+<div id="lightbox" hidden role="dialog" aria-label="Képek">
+  <button type="button" class="lb-x" data-act="lbClose" aria-label="Bezárás">✕</button>
+  <button type="button" class="lb-nav lb-prev" data-act="lbPrev" aria-label="Előző">‹</button>
+  <img id="lbImg" alt="">
+  <button type="button" class="lb-nav lb-next" data-act="lbNext" aria-label="Következő">›</button>
+  <div class="lb-cnt" id="lbCnt"></div>
 </div>
 
 <div id="toast"></div>
@@ -1365,9 +1387,9 @@
       const t=totals(p), isOver=t.budget&&t.planned>t.budget;
       const gifts=p.gifts.filter(g=>(!filter||g.status===filter)&&inScope(g));
       const gh=gifts.length?gifts.map(g=>{
-        const img=safeUrl(g.image), link=safeUrl(g.link), st=STATUSES.find(s=>s.id===g.status)||STATUSES[0];
+        const IL=imgsOf(g), img=IL[0]||'', link=safeUrl(g.link), st=STATUSES.find(s=>s.id===g.status)||STATUSES[0];
         return `<div class="gift">
-          <div class="img" style="${img?`background-image:url('${esc(img)}')`:''}">${img?'':'🎁'}</div>
+          <div class="img" ${img?`data-act="gallery" data-p="${p.id}" data-g="${g.id}"`:''} style="${img?`background-image:url('${esc(cssUrl(img))}')`:''}">${img?(IL.length>1?`<span class="imgn">📷 ${IL.length}</span>`:''):'🎁'}</div>
           <div class="body">
             <div class="title">${esc(g.title)}</div>
             <div class="price">${g.price!==''&&g.price!=null?fmt(g.price):'<span style="color:var(--muted);font-weight:400">ár nincs megadva</span>'}</div>
@@ -1465,8 +1487,9 @@
   }
   function bindPicker(ids, onImg){
     ids.forEach(id=>$(id).addEventListener('change',async e=>{
-      const file=e.target.files[0]; e.target.value=''; if(!file) return;
-      try{ onImg(await processImage(file)); }catch(_){ toast('⚠ A kép nem olvasható.'); }
+      const files=[...e.target.files]; e.target.value=''; let bad=0;
+      for(const file of files){ try{ onImg(await processImage(file)); }catch(_){ bad++; } }
+      if(bad) toast(`⚠ ${bad} kép nem olvasható.`);
     }));
   }
 
@@ -1517,13 +1540,23 @@
     }
   });
 
-  let gctx=null, pendingImg=null;
-  function setPreview(src){ const pv=$('#imgPreview'); pv.style.display=src?'block':'none'; pv.style.backgroundImage=src?`url('${String(src).replace(/'/g,'%27')}')`:''; $('#clearImg').hidden=!src; }
+  let gctx=null, formImgs=[];
+  const IMG_MAX=6;
+  // Több kép: images = teljes lista; image = images[0] (borító) → minden régi funkció (kártya, PDF, export) változatlanul működik
+  const imgsOf=g=>{ const L=(Array.isArray(g&&g.images)&&g.images.length?g.images:(g&&g.image?[g.image]:[])).map(safeUrl).filter(Boolean); return [...new Set(L)]; };
+  const cssUrl=u=>String(u).replace(/'/g,'%27');
+  function setImgs(L){ formImgs=[...new Set(L.filter(Boolean))].slice(0,IMG_MAX); renderThumbs(); }
+  function addImg(d){ if(formImgs.includes(d)) return; if(formImgs.length>=IMG_MAX){ toast(`Legfeljebb ${IMG_MAX} kép tölthető fel ajándékonként.`); return; } formImgs.push(d); renderThumbs(); }
+  function renderThumbs(){
+    $('#imgThumbs').innerHTML=formImgs.map((u,i)=>`<div class="th-it ${i?'':'cover'}" data-act="imgCover" data-i="${i}" style="background-image:url('${esc(cssUrl(u))}')" title="${i?'Legyen ez a borítókép':'Borítókép'}">
+      ${i?'':'<span class="star">★ borító</span>'}<button type="button" class="x" data-act="imgDel" data-i="${i}" aria-label="Kép törlése">✕</button></div>`).join('');
+    $('#imgCount').textContent=formImgs.length?`(${formImgs.length}/${IMG_MAX})`:'';
+  }
   bindPicker(['#quickCam'], d=>{
     if(!persons.length){ toast('Előbb vegyél fel legalább egy személyt.'); return; }
     openGift(null,null,null,d);
   });
-  bindPicker(['#imgCam','#imgFile'], d=>{ pendingImg=d; $('#giftForm').image.value=''; setPreview(d); });
+  bindPicker(['#imgCam','#imgFile'], addImg);
   // Korábbi évek ajándékai + figyelmeztetés ismétlésre
   const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function updateHistory(){
@@ -1544,7 +1577,7 @@
   $('#giftForm').link.addEventListener('input',e=>{ const d=shopFromLink(e.target.value.trim()); $('#giftForm').shop.placeholder=d?`Linkből: ${d} (felülírható)`:'Linkből automatikus – vagy írd be (pl. Rossmann, piac)'; });
   $('#giftPerson').addEventListener('change',updateHistory);
   function openGift(pid,gid,fromIdea,photo){
-    gctx={pid:pid||null,gid:gid||null,fromIdea:fromIdea||null}; pendingImg=null;
+    gctx={pid:pid||null,gid:gid||null,fromIdea:fromIdea||null}; setImgs([]);
     const f=$('#giftForm'); f.reset(); $('#giftErr').textContent='';
     // „Kinek” mindig látszik és módosítható → az ajándék szabadon áthelyezhető másik személyhez.
     // Fotóból indítva kötelező kiválasztani; alapértelmezés a „Ki kapja” szűrő.
@@ -1553,24 +1586,22 @@
     $('#giftPerson').value=pid||fPerson.value||'';
     $('#giftDlgTitle').textContent=!pid?'📷 Új ajándék fotóból':(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
     if(photo){
-      f.status.value='otlet'; pendingImg=photo; setPreview(photo);
+      f.status.value='otlet'; setImgs([photo]);
       if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value;
     }else if(fromIdea){
       const x=findP(pid).ideas.find(i=>i.id===fromIdea);
       f.title.value=x.text||''; f.link.value=x.link||''; f.note.value=x.note||''; f.status.value='otlet';
-      if(x.image){ pendingImg=x.image; } setPreview(x.image||'');
+      setImgs(x.image?[x.image]:[]);
       if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value;
     }else if(gid){
       const g=findP(pid).gifts.find(x=>x.id===gid);
       f.title.value=g.title||''; f.price.value=g.price===''||g.price==null?'':g.price; f.status.value=g.status||'otlet';
       f.link.value=g.link||''; f.note.value=g.note||''; f.shop.value=g.shop||''; f.giver.value=g.giver||''; f.invoice.value=g.invoice||''; f.buyer.value=g.buyer||'';
-      if((g.image||'').startsWith('data:')) pendingImg=g.image; else f.image.value=g.image||'';
-      setPreview(g.image);
-    }else{ f.status.value='otlet'; setPreview(''); if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
+      setImgs(imgsOf(g));
+    }else{ f.status.value='otlet'; if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
     updateHistory();
     $('#giftDlg').showModal(); (!pid&&!$('#giftPerson').value?$('#giftPerson'):f.title).focus();
   }
-  $('#giftForm').image.addEventListener('input',e=>{ if(e.target.value) pendingImg=null; setPreview(e.target.value||pendingImg); });
   $('#giftForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.target, err=$('#giftErr'), title=f.title.value.trim(), price=parseNum(f.price.value), link=f.link.value.trim(), image=f.image.value.trim();
@@ -1588,7 +1619,8 @@
     const buyer=f.buyer.value.trim()?canonOne(f.buyer.value):'';
     if((invoice||buyer)&&f.status.value==='otlet'&&confirm(`${buyer?'Meg van adva, ki vette meg':'Van számla'}, de az állapot még „Ötlet”. Átállítsam „Megvéve”-re?`)) f.status.value='megveve';
     const shop=f.shop.value.trim()?canonShop(f.shop.value):'';
-    const data={title,price,giver,buyer,shop,status:f.status.value,link,invoice,image:image||pendingImg||'',note:f.note.value.trim()};
+    const imgs=[...formImgs]; if(image&&!imgs.includes(image)){ if(imgs.length>=IMG_MAX){ err.textContent=`Legfeljebb ${IMG_MAX} kép lehet – törölj egyet a URL hozzáadásához.`; return; } imgs.push(image); }
+    const data={title,price,giver,buyer,shop,status:f.status.value,link,invoice,image:imgs[0]||'',images:imgs,note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
     const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
     if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
@@ -1614,7 +1646,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({paid:g.paid||{},buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:g.image||'',note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({paid:g.paid||{},buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:imgsOf(g)[0]||'',images:imgsOf(g),note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
@@ -1703,7 +1735,12 @@
       case 'ideaToGift': openGift(pid,null,b.dataset.i); break;
       case 'delIdea': { const x=p.ideas.find(i=>i.id===b.dataset.i);
         if(confirm(`Törlöd az ötletet: „${x.text}”?`)) write(()=>fbPatch(`/persons/${pid}/ideas`,{[x.id]:null})); break; }
-      case 'clearImg': pendingImg=null; $('#giftForm').image.value=''; setPreview(''); break;
+      case 'imgDel': e.stopPropagation(); formImgs.splice(+b.dataset.i,1); renderThumbs(); break;
+      case 'imgCover': { const i=+b.dataset.i; if(i>0){ const [u]=formImgs.splice(i,1); formImgs.unshift(u); renderThumbs(); toast('★ Borítókép beállítva'); } break; }
+      case 'gallery': { const g=findP(pid)?.gifts.find(x=>x.id===gid); if(g) openLb(imgsOf(g),0); break; }
+      case 'lbClose': closeLb(); break;
+      case 'lbPrev': lbGo(-1); break;
+      case 'lbNext': lbGo(1); break;
       case 'clearIdeaImg': setIdeaPreview(''); break;
       case 'toCurrentYear': e.preventDefault(); fYear.value=String(CUR_YEAR); render(); break;
       case 'editGift': openGift(pid,gid); break;
@@ -2329,6 +2366,17 @@
     $('#bkRead').hidden=!('speechSynthesis' in window)&&!canRec; $('#bkRecBtn').hidden=!canRec; syncVoiceUi(); loadHangIdx();
     history.replaceState(null,'','#mesekonyv'); bookRender(1);
   }
+  let lbL=[], lbI=0;
+  function openLb(L,i){ if(!L.length) return; lbL=L; lbI=i; $('#lightbox').hidden=false; document.body.style.overflow='hidden'; lbShow(); }
+  function lbShow(){ $('#lbImg').src=lbL[lbI]; $('#lbCnt').textContent=lbL.length>1?`${lbI+1} / ${lbL.length}`:''; $('#lightbox').querySelectorAll('.lb-nav').forEach(x=>x.hidden=lbL.length<2); }
+  function lbGo(d){ if(lbL.length<2) return; lbI=(lbI+d+lbL.length)%lbL.length; lbShow(); }
+  function closeLb(){ $('#lightbox').hidden=true; $('#lbImg').removeAttribute('src'); if($('#book').hidden) document.body.style.overflow=''; }
+  (()=>{ const lb=$('#lightbox'); let x0=null;
+    lb.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; },{passive:true});
+    lb.addEventListener('touchend',e=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0; if(Math.abs(dx)>50) lbGo(dx<0?1:-1); x0=null; });
+    lb.addEventListener('click',e=>{ if(e.target===lb) closeLb(); });
+    document.addEventListener('keydown',e=>{ if(lb.hidden) return; if(e.key==='Escape') closeLb(); if(e.key==='ArrowRight') lbGo(1); if(e.key==='ArrowLeft') lbGo(-1); });
+  })();
   function closeBook(){
     if(rec.st==='rec'||rec.st==='review'){ if(!confirm('A nem mentett felvétel elvész. Bezárod?')) return; const r=rec; rec={st:'idle'}; if(r.mr&&r.mr.state!=='inactive') r.mr.stop(); }
     if(rec.st==='saving'){ toast('Mentés folyamatban…'); return; }
