@@ -336,6 +336,11 @@
   .bk-voice{display:flex;align-items:center;gap:8px;padding:0 12px 6px;color:#f4ecd8;font-size:.82rem;flex-wrap:wrap}
   .bk-voice select{width:auto;max-width:60vw;padding:4px 8px;font-size:.82rem;border-radius:8px}
   .bk-vhint{opacity:.85}
+  .bk-rec{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 12px 6px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.1);color:#f4ecd8;font-size:.86rem}
+  .bk-rec .lbl{flex:1 1 100%}.bk-rec button{background:rgba(255,255,255,.16);color:#fff;border:none;border-radius:999px;min-height:40px;padding:0 14px;font-size:.9rem}
+  .bk-rec button.rec{background:#c0392b}.bk-rec button.ok{background:#2e7d4f}
+  .bk-rec .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e74c3c;margin-right:6px;animation:recblink 1s infinite}
+  @keyframes recblink{50%{opacity:.25}}
   .bk-stage{flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px 12px}
   .bk-page{width:100%;max-width:560px;max-height:100%;overflow:auto;background:#fffaf0;border-radius:14px;padding:18px 20px 22px;
     box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 1px #e9d9b4,inset 0 0 0 7px #fffaf0,inset 0 0 0 8px #d9a441;animation:bkIn .35s ease}
@@ -871,8 +876,10 @@
   <div class="bk-top">
     <button type="button" data-act="bookClose" aria-label="Bezárás">✕</button>
     <span class="bk-title">📖 Elfie és Csipi kalandjai</span>
+    <button type="button" data-act="bookRec" id="bkRecBtn" aria-label="Saját hang felvétele" hidden>🎙</button>
     <button type="button" data-act="bookRead" id="bkRead" aria-label="Felolvasás">🔊</button>
   </div>
+  <div class="bk-rec" id="bkRec" hidden></div>
   <div class="bk-voice" id="bkVoiceRow" hidden>
     <label for="bkVoice">🗣 Hang:</label><select id="bkVoice"></select>
     <span class="bk-vhint" id="bkVoiceHint"></span>
@@ -1671,6 +1678,15 @@
       case 'bookPrev': bookGo(-1); break;
       case 'bookNext': bookGo(1); break;
       case 'bookRead': toggleSpeak(); break;
+      case 'bookRec': if(recOpen&&recBusy()) break; recOpen=!recOpen; $('#bkRecBtn').classList.toggle('on',recOpen); renderRec(); break;
+      case 'recStart': if(hangIdx[pageKey(bkP[bkI])]&&!confirm('Felülírod a meglévő felvételt ezen az oldalon? (Csak mentéskor cserélődik.)')) break; recStart(); break;
+      case 'recStop': if(rec.mr&&rec.mr.state!=='inactive') rec.mr.stop(); break;
+      case 'recPlayNew': playOnce(rec.url); break;
+      case 'recPlay': getHangUrl(pageKey(bkP[bkI])).then(playOnce).catch(()=>toast('⚠ Nem sikerült betölteni a felvételt.')); break;
+      case 'recSave': recSave(b); break;
+      case 'recDiscard': if(confirm('Elveted az új felvételt?')){ rec={st:'idle'}; renderRec(); } break;
+      case 'recDel': { const k=pageKey(bkP[bkI]); if(!confirm('Törlöd ennek az oldalnak a felvételét? (A készülék hangja olvas majd.)')) break;
+        fb('PATCH','',{[`a/${k}`]:null,[`idx/${k}`]:null},HBASE()).then(()=>{ delete hangIdx[k]; toast('Felvétel törölve'); renderRec(); bookPgLabel(); }).catch(()=>toast('⚠ Törlés nem sikerült.')); break; }
       case 'lgSave': lgSave(b); break;
       case 'lgCopy': { const t=$('#lgPrev').textContent; try{ await navigator.clipboard.writeText(t); toast('✔ Levél vágólapra másolva'); }catch(_){ prompt('Másold ki:',t); } break; }
       case 'lgPdf': lgPdf(b); break;
@@ -2303,18 +2319,99 @@
       <div class="bk-day">${esc(p.label)}</div><h2 class="bk-h">${esc(p.title)}</h2>
       <div class="bk-t">${esc(p.text)}</div>${p.quote?`<div class="bk-q">📜 A reggeli levélből: „${esc(p.quote)}”</div>`:''}`;
     st.innerHTML=`<div class="bk-page" style="--dx:${dir<0?'-24px':'24px'}">${h}</div>`;
-    $('#bkPg').textContent=`${bkI+1} / ${bkP.length}`;
+    bookPgLabel(); renderRec();
     if(bkSpeak) speakPage();
   }
   function openBook(){
     loadFixed(); if(!zeroImg&&KEY) dec(ELF_ZERO_ENC).then(o=>{ zeroImg=o.image||''; zeroLetter=o.letter||''; if(!$('#book').hidden){ bkP=bookPages(); bookRender(0); } }).catch(()=>{});
     bkP=bookPages(); bkI=Math.min(+(ls.get('xmasGift.bookPg')||0),bkP.length-1); if(bkI<0) bkI=0;
     $('#book').hidden=false; document.body.style.overflow='hidden';
-    $('#bkRead').hidden=!('speechSynthesis' in window); syncVoiceUi();
+    $('#bkRead').hidden=!('speechSynthesis' in window)&&!canRec; $('#bkRecBtn').hidden=!canRec; syncVoiceUi(); loadHangIdx();
     history.replaceState(null,'','#mesekonyv'); bookRender(1);
   }
-  function closeBook(){ stopSpeak(); $('#book').hidden=true; document.body.style.overflow=''; history.replaceState(null,'','#manok'); }
-  function bookGo(d){ const n=bkI+d; if(n<0||n>=bkP.length) return; bkI=n; ls.set('xmasGift.bookPg',bkI); if(window.speechSynthesis) speechSynthesis.cancel(); bookRender(d); }
+  function closeBook(){
+    if(rec.st==='rec'||rec.st==='review'){ if(!confirm('A nem mentett felvétel elvész. Bezárod?')) return; const r=rec; rec={st:'idle'}; if(r.mr&&r.mr.state!=='inactive') r.mr.stop(); }
+    if(rec.st==='saving'){ toast('Mentés folyamatban…'); return; }
+    stopSpeak(); $('#book').hidden=true; document.body.style.overflow=''; history.replaceState(null,'','#manok'); }
+  function bookGo(d){ const n=bkI+d; if(n<0||n>=bkP.length) return; if(recBusy()) return; aud.pause(); bkI=n; ls.set('xmasGift.bookPg',bkI); if(window.speechSynthesis) speechSynthesis.cancel(); bookRender(d); }
+  // ===================== Saját hangos felolvasás (felvétel oldalanként, titkosítva) =====================
+  // Tárolás: /ajandek/{DATA_PATH}_hang/idx/{oldal} = titkos {at,dur,m}  ·  /a/{oldal} = titkosított hangbájtok
+  // Külön ágon van, hogy a tervező betöltése / élő frissítése ne húzza le a hangfájlokat.
+  const HBASE=()=>DATA_PATH+'_hang', REC_MAX=5*60*1000;
+  const canRec=!!(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  let hangIdx={}, hangUrl=new Map(), rec={st:'idle'}, recOpen=false;
+  const aud=new Audio(); aud.preload='auto';
+  const pageKey=p=>!p?'':p.cover?'cover':p.end?(p.done?'vege':'folyt'):p.md;
+  const mmss=ms=>{ const t=Math.round(ms/1000); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; };
+  async function encBytes(u8){ const iv=crypto.getRandomValues(new Uint8Array(12));
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,u8)); const o=new Uint8Array(12+ct.length); o.set(iv); o.set(ct,12); return b64(o); }
+  async function decBytes(str){ const u=unb64(str); return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.subarray(0,12)},KEY,u.subarray(12))); }
+  async function loadHangIdx(){
+    try{ const raw=await fb('GET','/idx',undefined,HBASE())||{}, o={};
+      for(const [k,v] of Object.entries(raw)){ try{ o[k]=await dec(v); }catch(_){} }
+      hangIdx=o; }catch(_){}
+    if(!$('#book').hidden){ bookPgLabel(); renderRec(); }
+  }
+  async function getHangUrl(k){
+    const meta=hangIdx[k]; if(!meta) return null; const ck=k+'|'+meta.at;
+    if(hangUrl.has(ck)) return hangUrl.get(ck);
+    const raw=await fb('GET','/a/'+k,undefined,HBASE()); if(!raw) return null;
+    const u=URL.createObjectURL(new Blob([await decBytes(raw)],{type:meta.m||'audio/mp4'})); hangUrl.set(ck,u); return u;
+  }
+  function bookPgLabel(){ const k=pageKey(bkP[bkI]); $('#bkPg').textContent=`${bkI+1} / ${bkP.length}${hangIdx[k]?' · 🎙':''}`; }
+  function renderRec(){
+    const box=$('#bkRec'); if(!box) return; box.hidden=!recOpen; if(!recOpen) return;
+    const k=pageKey(bkP[bkI]), has=hangIdx[k];
+    if(rec.st==='rec') box.innerHTML=`<span class="lbl"><span class="dot"></span>Felvétel… <b id="recT">${mmss(Date.now()-rec.t0)}</b> – olvasd fel az oldalt</span>
+      <button type="button" class="rec" data-act="recStop">■ Leállítás</button>`;
+    else if(rec.st==='review') box.innerHTML=`<span class="lbl">Új felvétel: <b>${mmss(rec.dur)}</b> – hallgasd meg, aztán mentsd</span>
+      <button type="button" data-act="recPlayNew">▶ Meghallgatás</button><button type="button" class="ok" data-act="recSave">💾 Mentés</button><button type="button" data-act="recDiscard">✕ Elvetés</button>`;
+    else if(rec.st==='saving') box.innerHTML=`<span class="lbl">⏳ Mentés titkosítva…</span>`;
+    else box.innerHTML=`<span class="lbl">🎙 Ennek az oldalnak a felvétele: ${has?`<b>✔ van (${mmss(has.dur)})</b>`:'<b>még nincs</b>'}</span>
+      <button type="button" class="rec" data-act="recStart">● ${has?'Új felvétel':'Felvétel'}</button>
+      ${has?`<button type="button" data-act="recPlay">▶ Meghallgatás</button><button type="button" data-act="recDel">🗑 Törlés</button>`:''}`;
+  }
+  function recBusy(){ if(rec.st==='rec'){ toast('Előbb állítsd le a felvételt (■).'); return true; }
+    if(rec.st==='review'){ toast('Előbb mentsd 💾 vagy vesd el ✕ az új felvételt.'); return true; }
+    if(rec.st==='saving'){ toast('Mentés folyamatban…'); return true; } return false; }
+  async function recStart(){
+    stopSpeak(); aud.pause();
+    let stream; try{ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}); }
+    catch(_){ toast('Nincs engedély a mikrofonhoz (Beállítások → Safari → Mikrofon).'); return; }
+    const m=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
+    let mr; try{ mr=new MediaRecorder(stream,m?{mimeType:m,audioBitsPerSecond:64000}:undefined); }catch(_){ mr=new MediaRecorder(stream); }
+    const chunks=[]; mr.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    mr.onstop=()=>{ stream.getTracks().forEach(t=>t.stop()); clearInterval(rec.tick); clearTimeout(rec.cap);
+      if(rec.st!=='rec') return;
+      const blob=new Blob(chunks,{type:(mr.mimeType||m||'audio/mp4').split(';')[0]});
+      if(!blob.size){ rec={st:'idle'}; toast('Üres felvétel – próbáld újra.'); renderRec(); return; }
+      rec={st:'review',blob,dur:Date.now()-rec.t0,key:rec.key,url:URL.createObjectURL(blob)}; renderRec(); };
+    rec={st:'rec',mr,t0:Date.now(),key:pageKey(bkP[bkI])};
+    rec.tick=setInterval(()=>{ const t=$('#recT'); if(t) t.textContent=mmss(Date.now()-rec.t0); },500);
+    rec.cap=setTimeout(()=>{ if(rec.st==='rec'){ toast('Elérte az 5 perces korlátot – leállítottam.'); mr.stop(); } },REC_MAX);
+    mr.start(1000); renderRec();
+  }
+  async function recSave(btn){
+    const r=rec; if(r.st!=='review') return; rec={st:'saving'}; renderRec();
+    try{
+      const u8=new Uint8Array(await r.blob.arrayBuffer()), meta={at:Date.now(),dur:r.dur,m:r.blob.type||'audio/mp4'};
+      await fb('PATCH','',{[`a/${r.key}`]:await encBytes(u8),[`idx/${r.key}`]:await enc(meta)},HBASE());
+      hangIdx[r.key]=meta; hangUrl.set(r.key+'|'+meta.at,r.url); rec={st:'idle'}; toast('✔ Felvétel elmentve (titkosítva)');
+    }catch(e){ rec=r; toast('⚠ Mentés nem sikerült – próbáld újra.'); }
+    renderRec(); bookPgLabel();
+  }
+  async function playOnce(u){ if(!u) return; stopSpeak(); aud.src=u; try{ await aud.play(); }catch(_){ toast('Nem indult a lejátszás – koppints újra.'); } }
+  // Lejátszás felolvasáskor: ha van saját felvétel → azt, különben a készülék hangja
+  async function playRecPage(my){
+    const k=pageKey(bkP[bkI]); let u=null; try{ u=await getHangUrl(k); }catch(_){}
+    if(my!==spkToken||!bkSpeak) return false; if(!u) return false;
+    aud.onended=()=>{ if(my!==spkToken||!bkSpeak) return; if(bkI<bkP.length-1) setTimeout(()=>{ if(my===spkToken&&bkSpeak) bookGo(1); },900); else stopSpeak(); };
+    aud.src=u; try{ await aud.play(); }catch(_){ return false; }
+    const nk=pageKey(bkP[bkI+1]); if(hangIdx[nk]) getHangUrl(nk).catch(()=>{});   // következő oldal előtöltése
+    return true;
+  }
+  const SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
   // Felolvasás (a telefon magyar hangjával)
   function pageText(p){ if(p.cover) return `Elfie és Csipi karácsonyi kalandjai. ${KIDS.join(' és ')} házában.`;
     if(p.end) return $('#bkStage').innerText; return `${p.label}. ${p.title}. ${p.text}${p.quote?` A reggeli levélből: ${p.quote}`:''}`; }
@@ -2339,8 +2436,13 @@
   // Mondatonkénti felolvasás rövid szünetekkel – természetesebb ritmus, és lapozáskor azonnal megszakítható
   let spkToken=0;
   function speakPage(){
-    if(!window.speechSynthesis) return; speechSynthesis.cancel();
-    const my=++spkToken, v=currentVoice();
+    aud.pause(); if(window.speechSynthesis) speechSynthesis.cancel();
+    const my=++spkToken;
+    if(hangIdx[pageKey(bkP[bkI])]){ playRecPage(my).then(ok=>{ if(!ok&&my===spkToken&&bkSpeak) ttsPage(my); }); return; }
+    ttsPage(my);
+  }
+  function ttsPage(my){
+    if(!window.speechSynthesis) return; const v=currentVoice();
     const txt=pageText(bkP[bkI]).replace(/[^\p{L}\p{N}\p{P}\s]/gu,'').replace(/\s+/g,' ').trim();
     // mondatvég: ! ? … vagy pont – de NEM sorszám utáni pont ("1. nap", "december 1.")
     // lookbehind NÉLKÜL (régebbi iPad/iPhone Safari nem ismeri, az egész oldalt megölné)
@@ -2359,8 +2461,8 @@
       speechSynthesis.speak(u); };
     next();
   }
-  function stopSpeak(){ spkToken++; bkSpeak=false; $('#bkRead').classList.remove('on'); $('#bkRead').textContent='🔊'; if(window.speechSynthesis) speechSynthesis.cancel(); }
-  function toggleSpeak(){ if(bkSpeak){ stopSpeak(); return; } bkSpeak=true; $('#bkRead').classList.add('on'); $('#bkRead').textContent='⏸'; speakPage(); }
+  function stopSpeak(){ spkToken++; bkSpeak=false; aud.pause(); $('#bkRead').classList.remove('on'); $('#bkRead').textContent='🔊'; if(window.speechSynthesis) speechSynthesis.cancel(); }
+  function toggleSpeak(){ if(bkSpeak){ stopSpeak(); return; } if(recBusy()) return; aud.src=SILENT; aud.play().catch(()=>{}); bkSpeak=true; $('#bkRead').classList.add('on'); $('#bkRead').textContent='⏸'; speakPage(); }
   // Lapozás húzással és billentyűvel
   (()=>{ let x0=null; const st=$('#bkStage');
     st.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; },{passive:true});
