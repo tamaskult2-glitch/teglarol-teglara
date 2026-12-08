@@ -317,6 +317,14 @@
   #liveTicker .tk-clock{font-size:10.5px;color:#fca5a5;}
   #liveTicker .tk-sep{color:var(--bl-grey);}
   @keyframes tkScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .comm-btn{display:block;width:100%;margin:6px 0 2px;padding:7px;border-radius:8px;border:1px solid rgba(0,200,255,.4);background:rgba(0,200,255,.08);color:var(--bl-cyan);font-size:12px;font-weight:700;cursor:pointer;}
+  .comm-filter{padding:4px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:none;color:var(--bl-grey);font-size:11px;cursor:pointer;}
+  .comm-filter.on{background:rgba(0,200,255,.15);color:var(--bl-cyan);border-color:rgba(0,200,255,.5);}
+  .comm-row{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;line-height:1.35;}
+  .comm-min{min-width:42px;font-weight:700;color:var(--bl-grey);font-size:11.5px;}
+  .comm-ic{width:20px;text-align:center;}
+  .comm-tx{flex:1;}
+  .comm-goal{background:rgba(201,160,56,.12);border-radius:6px;font-weight:700;}
   #navFabRefresh{border:2px solid rgba(31,174,94,.5);background:rgba(31,174,94,.14);color:var(--bl-green);}
   #navFabRefresh.spin span{display:inline-block;animation:rfSpin .8s linear infinite;}
   @keyframes rfSpin{to{transform:rotate(360deg);}}
@@ -818,6 +826,16 @@
 
 <!-- RANGLISTA-FIGYELŐ MODAL — élő meccsek alapján összegzi, hogyan állna
      most a ranglista, és kiemeli a CURRENT_USER helyezés-változását. -->
+
+<div id="commentaryModal" style="display:none;position:fixed;inset:0;z-index:262;background:rgba(0,0,0,.7);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)closeCommentary()">
+  <div style="width:100%;max-width:480px;max-height:84vh;background:linear-gradient(180deg,var(--bl-navy2),#0c0e26);border:2px solid rgba(0,200,255,.4);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="padding:16px 18px 6px;flex-shrink:0;display:flex;align-items:flex-start;justify-content:space-between;">
+      <div><div style="font-size:11px;color:var(--bl-cyan);font-weight:800;margin-bottom:2px;">📝 SZÖVEGES KÖZVETÍTÉS</div><div id="commentaryTitle" style="font-size:15px;font-weight:800;"></div></div>
+      <button onclick="closeCommentary()" style="background:none;border:none;color:var(--bl-grey);font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <div id="commentaryContent" style="flex:1;overflow-y:auto;padding:0 16px 16px;"></div>
+  </div>
+</div>
 <div id="rankWatchModal" style="display:none;position:fixed;inset:0;z-index:261;background:rgba(0,0,0,.7);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)this.style.display='none'">
   <div style="width:100%;max-width:460px;max-height:82vh;background:linear-gradient(180deg,var(--bl-navy2),#0c0e26);border:2px solid rgba(168,85,247,.4);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);">
     <div style="padding:16px 18px 8px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;">
@@ -1513,6 +1531,236 @@ function parseMatchEvents(summaryData, homeEspnId, awayEspnId){
     seen.add(key);
     return true;
   });
+}
+
+/* =====================================================================
+   SZÖVEGES KÖZVETÍTÉS (magyarul) — csak a COMMENTARY_TEAMS csapatainak
+   meccseihez (most: Manchester United). Az ESPN summary "commentary"
+   listáját (angol szöveg) szabály-alapon fordítjuk magyarra; ami nem
+   fordítható megbízhatóan, azt NEM mutatjuk angolul keverve, hanem
+   kihagyjuk és jelezzük a számát (poka-yoke: inkább hiányjelzés, mint
+   félrefordítás). Ha nincs commentary, a gól/lap eseményekből (MATCH_EVENTS)
+   építünk időrendi leírást. Csak OLVAS (nincs Firebase-írás).
+   ===================================================================== */
+const COMMENTARY_TEAMS = ["MUN"];
+const COMMENTARY_CACHE = {};      // matchId -> {items:[{min,icon,text,kind}], skipped:n}
+const _commentaryFinal = new Set();
+let _commentaryOpenId = null;
+let _commentaryTimer = null;
+let _commentaryFilter = "all";    // "all" | "key"
+
+function hasCommentary(m){ return COMMENTARY_TEAMS.includes(m.homeId) || COMMENTARY_TEAMS.includes(m.awayId); }
+
+function _huShotFragment(s){
+  const parts = [];
+  if(/header/i.test(s)) parts.push("fejes");
+  else if(/right footed/i.test(s)) parts.push("jobblábas lövés");
+  else if(/left footed/i.test(s)) parts.push("ballábas lövés");
+  else if(/penalty/i.test(s)) parts.push("tizenegyes");
+  else if(/shot|effort/i.test(s)) parts.push("lövés");
+  const loc = [
+    [/from the centre of the box/i,"a tizenhatoson belül középről"],
+    [/from the right side of the box/i,"a tizenhatos jobb oldaláról"],
+    [/from the left side of the box/i,"a tizenhatos bal oldaláról"],
+    [/from very close range/i,"nagyon közelről"],
+    [/from outside the box/i,"a tizenhatoson kívülről"],
+    [/from a difficult angle on the right/i,"nehéz szögből jobbról"],
+    [/from a difficult angle on the left/i,"nehéz szögből balról"],
+    [/from a difficult angle/i,"nehéz szögből"],
+    [/direct free kick/i,"közvetlen szabadrúgásból"],
+    [/from the right wing/i,"a jobb szélről"],
+    [/from the left wing/i,"a bal szélről"],
+    [/from more than 35 yards/i,"nagyon messziről"],
+  ].find(([re])=>re.test(s));
+  if(loc) parts.push(loc[1]);
+  const tgt = [
+    [/top left corner/i,"a bal felső sarokba"],
+    [/top right corner/i,"a jobb felső sarokba"],
+    [/bottom left corner/i,"az alsó bal sarokba"],
+    [/bottom right corner/i,"az alsó jobb sarokba"],
+    [/centre of the goal/i,"a kapu közepébe"],
+    [/hits the bar/i,"a keresztlécet találja"],
+    [/hits the (?:right|left) post/i,"a kapufát találja"],
+    [/misses to the left/i,"balra mellé"],
+    [/misses to the right/i,"jobbra mellé"],
+    [/too high|over the bar/i,"a kapu fölé"],
+    [/high and wide to the left/i,"magasan, balra mellé"],
+    [/high and wide to the right/i,"magasan, jobbra mellé"],
+  ].find(([re])=>re.test(s));
+  if(tgt) parts.push(tgt[1]);
+  const ctx = [
+    [/following a corner/i,"szögletet követően"],
+    [/following a set piece/i,"pontrúgás után"],
+    [/following a fast break/i,"gyors ellentámadás után"],
+    [/following a throw-in/i,"bedobás után"],
+  ].find(([re])=>re.test(s));
+  if(ctx) parts.push(ctx[1]);
+  return parts.join(", ");
+}
+function _huAssist(s){
+  const m = s.match(/Assisted by (.+?)(?: with .*)?\.?$/i);
+  return m ? ` Előkészítő: ${m[1].replace(/\.$/,"")}.` : "";
+}
+const _HU_REASON = [
+  [/bad foul|rough/i,"durva szabálytalanság"],[/unsporting/i,"sportszerűtlen viselkedés"],
+  [/dissent/i,"reklamálás"],[/time wasting/i,"időhúzás"],[/hand ?ball/i,"kézzel érintés"],
+  [/persistent/i,"ismételt szabálytalanság"],[/simulation|diving/i,"szimuláció"],
+];
+const _HU_ZONE = [
+  [/defensive half/i,"a saját térfelén"],[/attacking half/i,"az ellenfél térfelén"],
+  [/right wing/i,"a jobb szélen"],[/left wing/i,"a bal szélen"],
+];
+
+// Egy ESPN-szöveg magyarra fordítása. Null, ha nem ismerjük fel megbízhatóan.
+function huCommentary(raw){
+  const t = String(raw||"").replace(/\s+/g," ").trim();
+  if(!t) return null;
+  let m;
+  if(/^Lineups are announced/i.test(t)) return {icon:"📋",kind:"info",text:"Kihirdették a kezdőcsapatokat, a játékosok melegítenek."};
+  if(/^First Half begins/i.test(t)) return {icon:"▶️",kind:"info",text:"Elkezdődik az első félidő."};
+  if(/^Second Half begins/i.test(t)) return {icon:"▶️",kind:"info",text:"Elkezdődik a második félidő."};
+  if((m=t.match(/^First Half ends,?\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⏸️",kind:"info",text:`Vége az első félidőnek: ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^(?:Second Half|Match) ends,?\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"🏁",kind:"info",text:`Vége a mérkőzésnek: ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^Own Goal by (.+?),\s*(.+?)\.\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⚽",kind:"goal",text:`ÖNGÓL! ${m[1]} (${m[2]}) a saját kapujába találta a labdát. Állás: ${m[3]} ${m[4]}–${m[6]} ${m[5]}.`};
+  if((m=t.match(/^Goal!\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.\s*(.+?)\s\((.+?)\)\s*(.*)$/i))){
+    const pen = /converts the penalty/i.test(m[7]);
+    const frag = _huShotFragment(m[7]);
+    return {icon:"⚽",kind:"goal",text:`GÓÓÓL! ${m[1]} ${m[2]}–${m[4]} ${m[3]}. ${pen?"Büntetőből ":""}${m[5]} (${m[6]})${frag?" – "+frag:""}.${_huAssist(m[7])}`};
+  }
+  if((m=t.match(/^Goal!\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⚽",kind:"goal",text:`GÓÓÓL! ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^Attempt (saved|missed|blocked)\.\s*(.+?)\s\((.+?)\)\s*(.*)$/i))){
+    const lbl = {saved:"Védett lövés",missed:"Kapu mellé",blocked:"Blokkolt lövés"}[m[1].toLowerCase()];
+    const frag = _huShotFragment(m[4]);
+    return {icon:"🎯",kind:"shot",text:`${lbl}: ${m[2]} (${m[3]})${frag?" – "+frag:""}.${_huAssist(m[4])}`};
+  }
+  if((m=t.match(/^Penalty saved!\s*(.+?)\s\((.+?)\)/i))) return {icon:"🧤",kind:"goal",text:`Védett tizenegyes! ${m[1]} (${m[2]}) büntetőjét hárítja a kapus.`};
+  if((m=t.match(/^Penalty missed!\s*(.+?)\s\((.+?)\)/i))) return {icon:"❌",kind:"goal",text:`Kihagyott tizenegyes! ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^Penalty conceded by (.+?)\s\((.+?)\)/i))) return {icon:"⚠️",kind:"goal",text:`Tizenegyest ítéltek! ${m[1]} (${m[2]}) szabálytalankodott a tizenhatoson belül.`};
+  if((m=t.match(/^Corner,\s*(.+?)\.\s*Conceded by (.+?)\.?$/i))) return {icon:"🚩",kind:"minor",text:`Szöglet: ${m[1]} javára (${m[2]} ütötte ki).`};
+  if((m=t.match(/^Foul by (.+?)\s\((.+?)\)\.?$/i))) return {icon:"🦶",kind:"minor",text:`Szabálytalanság: ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^Hand ball by (.+?)\s\((.+?)\)\.?$/i))) return {icon:"✋",kind:"minor",text:`Kézzel érintés: ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^(.+?)\s\((.+?)\) wins a free kick(?: in the)?\s*(.*?)\.?$/i))){
+    const z = _HU_ZONE.find(([re])=>re.test(m[3]));
+    return {icon:"🦶",kind:"minor",text:`${m[1]} (${m[2]}) szabadrúgást harcol ki${z?" "+z[1]:""}.`};
+  }
+  if((m=t.match(/^Offside,\s*(.+?)\.(?:.*?but (.+?) is caught offside)?/i))) return {icon:"🚫",kind:"minor",text:`Les: ${m[1]}${m[2]?" ("+m[2]+")":""}.`};
+  if((m=t.match(/^(.+?)\s\((.+?)\) is shown the yellow card(?: for (.+?))?\.?$/i))){
+    const r = m[3] && _HU_REASON.find(([re])=>re.test(m[3]));
+    return {icon:"🟨",kind:"card",text:`Sárga lap: ${m[1]} (${m[2]})${r?" – "+r[1]:""}.`};
+  }
+  if((m=t.match(/^(.+?)\s\((.+?)\) is shown the red card/i))) return {icon:"🟥",kind:"card",text:`Piros lap! ${m[1]} (${m[2]}) kiállítva.`};
+  if((m=t.match(/^Substitution,\s*(.+?)\.\s*(.+?) replaces (.+?)(?: because of an injury)?\.?$/i))){
+    const inj = /because of an injury/i.test(t);
+    return {icon:"🔄",kind:"sub",text:`Csere (${m[1]}): ${m[2]} lép be ${m[3]} helyére${inj?" – sérülés miatt":""}.`};
+  }
+  if((m=t.match(/^Delay in match\s*(.+?)\s\((.+?)\) because of an injury/i))) return {icon:"🩹",kind:"minor",text:`Szünet a játékban: ${m[1]} (${m[2]}) sérülés miatt.`};
+  if(/^Delay over/i.test(t)) return {icon:"▶️",kind:"minor",text:"Folytatódik a játék."};
+  if(/^Delay in match/i.test(t)) return {icon:"⏸️",kind:"minor",text:"Játékmegszakítás."};
+  if((m=t.match(/^VAR Decision:\s*(.*)$/i))){
+    const d = [[/goal awarded/i,"a gól megadva"],[/goal disallowed|no goal/i,"a gól érvénytelen"],[/no penalty/i,"nincs tizenegyes"],[/penalty/i,"tizenegyes"],[/red card/i,"piros lap"],[/offside/i,"les"]].find(([re])=>re.test(m[1]));
+    return {icon:"📺",kind:"var",text:`VAR-döntés${d?": "+d[1]:""}.`};
+  }
+  if((m=t.match(/(\d+)\s+minutes?.*?(?:added|stoppage|additional)/i))) return {icon:"⏱️",kind:"info",text:`Hosszabbítás: ${m[1]} perc.`};
+  return null;
+}
+
+// A commentary + (tartalékként) MATCH_EVENTS alapján elkészíti a magyar időrendi listát.
+function buildCommentaryItems(data, matchId){
+  const items = []; let skipped = 0;
+  (data && data.commentary || []).forEach(c=>{
+    const tr = huCommentary(c.text || (c.play && c.play.text));
+    const min = (c.time && c.time.displayValue) || (c.play && c.play.clock && c.play.clock.displayValue) || "";
+    if(!tr){ skipped++; return; }
+    items.push({ min, icon:tr.icon, text:tr.text, kind:tr.kind, seq: c.sequence != null ? Number(c.sequence) : items.length });
+  });
+  if(!items.length && MATCH_EVENTS[matchId]){
+    MATCH_EVENTS[matchId].forEach((e,i)=>{
+      const m = LEAGUE_MATCHES.find(x=>x.id===matchId);
+      const team = m ? (e.isHome ? m.teamHome : m.teamAway) : "";
+      const txt = e.kind==="goal" ? `${e.ownGoal?"ÖNGÓL":"GÓL"}: ${e.player} (${team})`
+        : (e.kind==="yellow" ? `Sárga lap: ${e.player} (${team})` : `Piros lap: ${e.player} (${team})`);
+      items.push({ min:e.minute, icon:e.kind==="goal"?"⚽":(e.kind==="yellow"?"🟨":"🟥"), text:txt+".", kind:e.kind==="goal"?"goal":"card", seq:i });
+    });
+  }
+  items.sort((a,b)=> a.seq-b.seq);
+  return { items, skipped };
+}
+
+async function ensureEspnEventId(match){
+  if(match.espnEventId) return true;
+  try{
+    const res = await fetch(`${ESPN_CL_SCOREBOARD}?dates=${match.huDate.replace(/-/g,"")}`);
+    if(!res.ok) return false;
+    const data = await res.json();
+    (data.events||[]).forEach(ev=>matchEspnEventToLocal(ev, match.huDate));
+  }catch(e){}
+  return !!match.espnEventId;
+}
+
+async function fetchCommentary(match){
+  if(_commentaryFinal.has(match.id) && COMMENTARY_CACHE[match.id]) return COMMENTARY_CACHE[match.id];
+  if(!(await ensureEspnEventId(match))) return COMMENTARY_CACHE[match.id] || null;
+  try{
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=${match.espnEventId}`);
+    if(!res.ok) return COMMENTARY_CACHE[match.id] || null;
+    const data = await res.json();
+    const built = buildCommentaryItems(data, match.id);
+    COMMENTARY_CACHE[match.id] = built;
+    if(match.ftHome != null && built.items.length) _commentaryFinal.add(match.id);
+    return built;
+  }catch(e){ return COMMENTARY_CACHE[match.id] || null; }
+}
+
+function setCommentaryFilter(f){ _commentaryFilter = f; renderCommentaryModal(); }
+
+function renderCommentaryModal(){
+  const el = document.getElementById("commentaryContent");
+  const m = LEAGUE_MATCHES.find(x=>x.id===_commentaryOpenId);
+  if(!el || !m) return;
+  const live = LIVE_SCORES[m.id];
+  const hasFt = m.ftHome != null;
+  const score = hasFt ? `${m.ftHome} : ${m.ftAway}` : (live ? `${live.home} : ${live.away}` : "–");
+  const status = hasFt ? "🔒 Vége" : (live ? `🔴 Élő${live.clock?" · "+live.clock:""}` : "");
+  document.getElementById("commentaryTitle").innerHTML =
+    `${escapeHtml(m.teamHome)} <span style="color:${live&&!hasFt?'var(--bl-red)':'var(--bl-gold)'};font-weight:800;">${score}</span> ${escapeHtml(m.teamAway)}` +
+    `<div style="font-size:11px;color:var(--bl-grey);font-weight:400;margin-top:2px;">${status}</div>`;
+  const c = COMMENTARY_CACHE[m.id];
+  let html = `<div style="display:flex;gap:6px;margin:6px 0 10px;">
+    <button class="comm-filter ${_commentaryFilter==='all'?'on':''}" onclick="setCommentaryFilter('all')">Minden</button>
+    <button class="comm-filter ${_commentaryFilter==='key'?'on':''}" onclick="setCommentaryFilter('key')">Főbb események</button></div>`;
+  if(!c){
+    html += `<div class="placeholder-note">⏳ Betöltés… (ha sokáig nem jelenik meg semmi, az ESPN még nem adott szöveges közvetítést ehhez a meccshez.)</div>`;
+  } else if(!c.items.length){
+    html += `<div class="placeholder-note">Ehhez a meccshez az ESPN még nem ad szöveges közvetítést.</div>`;
+  } else {
+    const keyKinds = new Set(["goal","card","sub","var","yellow","red"]);
+    const rows = c.items.filter(i=>_commentaryFilter==="all" || keyKinds.has(i.kind) || i.kind==="info").slice().reverse();
+    html += rows.map(i=>`<div class="comm-row ${i.kind==='goal'?'comm-goal':''}">
+      <span class="comm-min">${escapeHtml(i.min)}</span><span class="comm-ic">${i.icon}</span><span class="comm-tx">${escapeHtml(i.text)}</span></div>`).join("");
+    if(c.skipped) html += `<div style="font-size:10px;color:var(--bl-grey);text-align:center;padding-top:8px;">${c.skipped} további esemény nem fordítható, ezeket kihagytuk.</div>`;
+  }
+  el.innerHTML = html;
+}
+
+async function refreshCommentaryModal(){
+  const m = LEAGUE_MATCHES.find(x=>x.id===_commentaryOpenId);
+  const modal = document.getElementById("commentaryModal");
+  if(!m || !modal || modal.style.display!=="flex"){ clearInterval(_commentaryTimer); _commentaryTimer=null; return; }
+  await fetchCommentary(m);
+  renderCommentaryModal();
+}
+
+function openCommentary(matchId){
+  _commentaryOpenId = matchId;
+  document.getElementById("commentaryModal").style.display = "flex";
+  renderCommentaryModal();
+  refreshCommentaryModal();
+  clearInterval(_commentaryTimer);
+  _commentaryTimer = setInterval(refreshCommentaryModal, 30*1000);
+}
+function closeCommentary(){
+  document.getElementById("commentaryModal").style.display = "none";
+  clearInterval(_commentaryTimer); _commentaryTimer = null;
 }
 
 async function fetchMatchEvents(match, sportPath){
@@ -2274,6 +2522,7 @@ function renderMatchRow(match, isKnockout){
   // Gólszerzők/lapok + a tippelők tippjei — csak kick-off UTÁN látszik
   let liveInfoBlock = "";
   if(locked){
+    if(hasCommentary(match)) liveInfoBlock += `<button class="comm-btn" onclick="openCommentary('${match.id}')">📝 Szöveges közvetítés</button>`;
     const events = MATCH_EVENTS[match.id];
     if(events && events.length){
       const rows = events.map(e=>{
