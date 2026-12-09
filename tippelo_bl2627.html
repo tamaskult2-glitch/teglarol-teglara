@@ -69,17 +69,10 @@
     position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px 0 0 -8px;
     border-radius:50%;background:radial-gradient(circle,rgba(0,200,255,.35),transparent 70%);
   }
-<<<<<<< HEAD
-  nav.bl-tabs{
-    display:flex;
-    position:sticky;
-    top:0;
-=======
   #topFixed{position:sticky;top:0;z-index:200;background:var(--bl-navy);box-shadow:0 4px 14px rgba(0,0,0,.5);}
   nav.bl-tabs{
     display:flex;
     position:relative;
->>>>>>> main
     z-index:50;
     background:var(--bl-navy2);
     border-bottom:1px solid rgba(255,255,255,.08);
@@ -305,15 +298,6 @@
   }
 
   /* ===== LEBEGŐ FEL/LE UGRÁTÓ NYILAK — a VB Gólszagló mintája ===== */
-<<<<<<< HEAD
-  .nav-fab{
-    position:fixed;z-index:150;width:44px;height:44px;border-radius:50%;
-    display:flex;align-items:center;justify-content:center;font-size:19px;
-    cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.4);
-  }
-  #navFabUp{bottom:78px;right:16px;border:2px solid rgba(0,200,255,.4);background:rgba(0,200,255,.12);color:var(--bl-cyan);}
-  #navFabNext{bottom:20px;right:16px;border:2px solid var(--bl-gold);background:rgba(201,160,56,.18);color:var(--bl-gold);animation:navPulse 2s infinite;}
-=======
   #hdrActions{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;}
   .nav-fab{
     position:relative;flex-shrink:0;width:40px;height:40px;border-radius:50%;
@@ -351,7 +335,6 @@
     50%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 9px rgba(168,85,247,0);}
   }
   #rankFabDot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:var(--bl-red);border:2px solid var(--bl-navy);display:none;}
->>>>>>> main
   @keyframes navPulse{
     0%,100%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 0 rgba(201,160,56,.35);}
     50%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 8px rgba(201,160,56,0);}
@@ -365,10 +348,7 @@
 </head>
 <body>
 
-<<<<<<< HEAD
-=======
 <div id="topFixed">
->>>>>>> main
 <header class="bl-header">
   <div class="starball" aria-hidden="true">
     <div class="starball-center"></div>
@@ -387,10 +367,6 @@
   <div id="loggedInBar" style="display:none;margin-top:6px;font-size:11px;color:var(--bl-grey);">
     <span id="loggedInAs"></span> · <span id="logoutLink" style="color:var(--bl-cyan);cursor:pointer;text-decoration:underline;">kijelentkezés</span>
   </div>
-<<<<<<< HEAD
-  <button onclick="openSupportModal()" style="margin-top:8px;padding:6px 14px;border-radius:20px;border:1.5px solid var(--bl-gold);background:rgba(201,160,56,.1);color:var(--bl-gold);font-size:12px;font-weight:700;cursor:pointer;">☕ Támogass</button>
-</header>
-=======
   <div id="hdrActions">
   <button id="navFabRefresh" class="nav-fab" onclick="manualRefresh()" title="Frissítés (élő állás)"><span>🔄</span></button>
   <button id="navFabRank" class="nav-fab" onclick="openRankWatchModal()" title="Ranglista-figyelő">📊<span id="rankFabDot"></span></button>
@@ -400,7 +376,6 @@
   </div>
 </header>
 <div id="liveTicker" aria-live="polite"></div>
->>>>>>> main
 
 <!-- TÁMOGATÁS MODAL — a VB Gólszaglóból átemelve (Revolut link, QR, IBAN, havi gyűjtőméter) -->
 <div id="supportModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(6px);z-index:250;align-items:center;justify-content:center;padding:20px;">
@@ -532,10 +507,7 @@
   <button data-tab="tab-szabalyok">ℹ️ Szabályok</button>
   <button data-tab="tab-admin" class="admin-only">🔧 Admin</button>
 </nav>
-<<<<<<< HEAD
-=======
 </div>
->>>>>>> main
 
 <main>
 
@@ -851,10 +823,6 @@
 
 </main>
 
-<<<<<<< HEAD
-<button id="navFabUp" class="nav-fab" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Fel">▲</button>
-<button id="navFabNext" class="nav-fab" onclick="jumpToNextUntipped()" title="Következő tippeletlen meccs">🎯</button>
-=======
 
 <!-- RANGLISTA-FIGYELŐ MODAL — élő meccsek alapján összegzi, hogyan állna
      most a ranglista, és kiemeli a CURRENT_USER helyezés-változását. -->
@@ -877,7 +845,6 @@
     <div id="rankWatchContent" style="flex:1;overflow-y:auto;padding:0 16px 16px;"></div>
   </div>
 </div>
->>>>>>> main
 
 <script>
 /* =====================================================================
@@ -1566,8 +1533,6 @@ function parseMatchEvents(summaryData, homeEspnId, awayEspnId){
   });
 }
 
-<<<<<<< HEAD
-=======
 /* =====================================================================
    SZÖVEGES KÖZVETÍTÉS (magyarul) — csak a COMMENTARY_TEAMS csapatainak
    meccseihez (most: Manchester United). Az ESPN summary "commentary"
@@ -1798,7 +1763,6 @@ function closeCommentary(){
   clearInterval(_commentaryTimer); _commentaryTimer = null;
 }
 
->>>>>>> main
 async function fetchMatchEvents(match, sportPath){
   if(!match.espnEventId) return;
   if(_finalEventsFetched.has(match.id)) return; // már lezárt meccsnél nem kérdezünk rá újra
@@ -1855,12 +1819,6 @@ async function refreshLiveScores(){
   if(changed) renderAll();
 }
 
-<<<<<<< HEAD
-// Induláskor egyszer, majd percenként — mindenkinél fut, nem csak adminnál,
-// mivel csak olvas (ESPN), nem ír Firebase-be.
-refreshLiveScores();
-setInterval(refreshLiveScores, 60*1000);
-=======
 // Induláskor egyszer, majd 30 másodpercenként — mindenkinél fut, nem csak adminnál,
 // mivel csak olvas (ESPN), nem ír Firebase-be.
 // Automatikus frissítés 30 mp-enként: a 🔄 ikon ugyanúgy forog, mint kézi nyomásnál.
@@ -1876,7 +1834,6 @@ async function autoRefreshTick(){
 }
 autoRefreshTick();
 setInterval(autoRefreshTick, 30*1000);
->>>>>>> main
 
 
 /* =====================================================================
@@ -2565,10 +2522,7 @@ function renderMatchRow(match, isKnockout){
   // Gólszerzők/lapok + a tippelők tippjei — csak kick-off UTÁN látszik
   let liveInfoBlock = "";
   if(locked){
-<<<<<<< HEAD
-=======
     if(hasCommentary(match)) liveInfoBlock += `<button class="comm-btn" onclick="openCommentary('${match.id}')">📝 Szöveges közvetítés</button>`;
->>>>>>> main
     const events = MATCH_EVENTS[match.id];
     if(events && events.length){
       const rows = events.map(e=>{
@@ -2867,11 +2821,7 @@ function jumpToNextUntipped(){
 function scrollToMatch(matchId){
   const card = document.querySelector(`.match-card[data-match-id="${matchId}"]`);
   if(!card) return;
-<<<<<<< HEAD
-  const navH = document.querySelector("nav.bl-tabs") ? document.querySelector("nav.bl-tabs").offsetHeight + 8 : 0;
-=======
   const navH = document.getElementById("topFixed") ? document.getElementById("topFixed").offsetHeight + 8 : 0;
->>>>>>> main
   window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - navH, behavior: "smooth" });
   card.classList.remove("md-highlight");
   void card.offsetWidth; // reflow, hogy az animáció újra elinduljon ismételt ugrásnál is
@@ -3035,9 +2985,6 @@ async function cleanupLegacyTips(){
   }
 }
 
-<<<<<<< HEAD
-function computeLeaderboard(){
-=======
 // useLive=true: a még le nem zárt (nincs FT), de ÉPPEN ÉLŐ (LIVE_SCORES-ban
 // szereplő) meccseket a jelenlegi állással "ideiglenes eredményként" veszi
 // figyelembe — ugyanazzal a pseudoMatch-mintával, mint a kártyán látható
@@ -3046,7 +2993,6 @@ function computeLeaderboard(){
 // módosítja, csak a Ranglista-figyelő popup "mi lenne, ha most érne véget"
 // nézetéhez használjuk.
 function computeLeaderboard(useLive){
->>>>>>> main
   // Poka-yoke védelem: csak olyan ALL_TIPS-kulcsot dolgozunk fel, ami egy
   // VALÓS meccs-ID (LEAGUE_MATCHES-ben szereplő). A korábbi (már javított)
   // tips/{user}/{matchId} útvonal-sorrendből maradt Firebase-ben pár régi
@@ -3065,18 +3011,11 @@ function computeLeaderboard(useLive){
 
   const rows = [];
   users.forEach(safe=>{
-<<<<<<< HEAD
-    let pts=0, tipped=0, pending=0, exact=0;
-=======
     let pts=0, tipped=0, pending=0, exact=0, live=0;
->>>>>>> main
     scoringMatches.forEach(m=>{
       const tip = ALL_TIPS[m.id] ? ALL_TIPS[m.id][safe] : null;
       if(!tip) return;
       const hasFt = m.ftHome!=null && m.ftAway!=null;
-<<<<<<< HEAD
-      if(!hasFt){ pending++; return; }
-=======
       if(!hasFt){
         const liveScore = useLive ? LIVE_SCORES[m.id] : null;
         if(!liveScore){ pending++; return; }
@@ -3085,17 +3024,12 @@ function computeLeaderboard(useLive){
         pts += calcTipPoints(pseudoMatch, tip);
         return;
       }
->>>>>>> main
       tipped++;
       pts += calcTipPoints(m, tip);
       if(tip.scoreHome === m.ftHome && tip.scoreAway === m.ftAway) exact++;
     });
     const displayName = (ALL_USERS[safe] && ALL_USERS[safe].name) || safe;
-<<<<<<< HEAD
-    rows.push({ safe, name:displayName, pts, tipped, pending, exact });
-=======
     rows.push({ safe, name:displayName, pts, tipped, pending, exact, live });
->>>>>>> main
   });
 
   rows.sort((a,b)=> b.pts-a.pts || b.exact-a.exact || b.tipped-a.tipped);
@@ -3289,8 +3223,6 @@ function renderLeaderboardTab(){
       ${i<3 ? `<div style="margin-left:auto;flex-shrink:0;font-size:14px;font-weight:800;color:var(--bl-gold);">${prizes[i]}</div>` : ''}
     </div>`;
   }).join("");
-<<<<<<< HEAD
-=======
 
   checkRankChanges(rows);
 }
@@ -3430,7 +3362,6 @@ function renderRankWatchModal(){
   }
 
   el.innerHTML = html;
->>>>>>> main
 }
 
 function escapeHtml(s){
@@ -3758,8 +3689,6 @@ document.querySelectorAll("nav.bl-tabs button").forEach(btn=>{
   });
 });
 
-<<<<<<< HEAD
-=======
 
 /* =====================================================================
    ÉLŐ EREDMÉNY-SZALAG — hírszalag-szerű futó sáv az oldal tetején.
@@ -3804,7 +3733,6 @@ async function manualRefresh(){
   finally{ btn.classList.remove("spin"); }
 }
 
->>>>>>> main
 function renderAll(){
   renderLeagueMatches();
   const standings = renderStandings();
@@ -3813,10 +3741,7 @@ function renderAll(){
   renderAdminPanel();
   renderTippekTab();
   renderLeaderboardTab();
-<<<<<<< HEAD
-=======
   renderLiveTicker();
->>>>>>> main
 }
 
 bindTipHandlers("ligaMatchesContainer");
