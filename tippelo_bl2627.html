@@ -69,10 +69,17 @@
     position:absolute;top:50%;left:50%;width:16px;height:16px;margin:-8px 0 0 -8px;
     border-radius:50%;background:radial-gradient(circle,rgba(0,200,255,.35),transparent 70%);
   }
+<<<<<<< HEAD
   nav.bl-tabs{
     display:flex;
     position:sticky;
     top:0;
+=======
+  #topFixed{position:sticky;top:0;z-index:200;background:var(--bl-navy);box-shadow:0 4px 14px rgba(0,0,0,.5);}
+  nav.bl-tabs{
+    display:flex;
+    position:relative;
+>>>>>>> main
     z-index:50;
     background:var(--bl-navy2);
     border-bottom:1px solid rgba(255,255,255,.08);
@@ -298,6 +305,7 @@
   }
 
   /* ===== LEBEGŐ FEL/LE UGRÁTÓ NYILAK — a VB Gólszagló mintája ===== */
+<<<<<<< HEAD
   .nav-fab{
     position:fixed;z-index:150;width:44px;height:44px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;font-size:19px;
@@ -305,6 +313,45 @@
   }
   #navFabUp{bottom:78px;right:16px;border:2px solid rgba(0,200,255,.4);background:rgba(0,200,255,.12);color:var(--bl-cyan);}
   #navFabNext{bottom:20px;right:16px;border:2px solid var(--bl-gold);background:rgba(201,160,56,.18);color:var(--bl-gold);animation:navPulse 2s infinite;}
+=======
+  #hdrActions{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;}
+  .nav-fab{
+    position:relative;flex-shrink:0;width:40px;height:40px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:19px;
+    cursor:pointer;box-shadow:0 3px 14px rgba(0,0,0,.4);
+  }
+  #navFabUp{border:2px solid rgba(0,200,255,.4);background:rgba(0,200,255,.12);color:var(--bl-cyan);}
+  #navFabNext{border:2px solid var(--bl-gold);background:rgba(201,160,56,.18);color:var(--bl-gold);animation:navPulse 2s infinite;}
+  /* ===== ÉLŐ EREDMÉNY-SZALAG (hírszalag) ===== */
+  #liveTicker{display:none;position:relative;overflow:hidden;background:linear-gradient(90deg,#3a0a12,#1a0b2e);border-bottom:2px solid var(--bl-red);box-shadow:0 2px 10px rgba(0,0,0,.4);}
+  #liveTicker .tk-badge{position:absolute;left:0;top:0;bottom:0;z-index:2;display:flex;align-items:center;padding:0 10px;background:var(--bl-red);color:#fff;font-weight:800;font-size:11px;letter-spacing:.06em;}
+  #liveTicker .tk-track{display:inline-flex;white-space:nowrap;padding-left:70px;animation:tkScroll var(--tk-dur,30s) linear infinite;}
+  #liveTicker:hover .tk-track{animation-play-state:paused;}
+  #liveTicker .tk-item{display:inline-flex;align-items:center;gap:7px;padding:7px 22px;font-size:12.5px;cursor:pointer;color:var(--bl-white);}
+  #liveTicker .tk-score{font-weight:800;color:#fff;background:rgba(224,51,63,.35);border-radius:5px;padding:1px 7px;}
+  #liveTicker .tk-score.fin{background:rgba(255,255,255,.14);}
+  #liveTicker .tk-clock{font-size:10.5px;color:#fca5a5;}
+  #liveTicker .tk-sep{color:var(--bl-grey);}
+  @keyframes tkScroll{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+  .comm-btn{display:block;width:100%;margin:6px 0 2px;padding:7px;border-radius:8px;border:1px solid rgba(0,200,255,.4);background:rgba(0,200,255,.08);color:var(--bl-cyan);font-size:12px;font-weight:700;cursor:pointer;}
+  .comm-filter{padding:4px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:none;color:var(--bl-grey);font-size:11px;cursor:pointer;}
+  .comm-filter.on{background:rgba(0,200,255,.15);color:var(--bl-cyan);border-color:rgba(0,200,255,.5);}
+  .comm-row{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;line-height:1.35;}
+  .comm-min{min-width:42px;font-weight:700;color:var(--bl-grey);font-size:11.5px;}
+  .comm-ic{width:20px;text-align:center;}
+  .comm-tx{flex:1;}
+  .comm-goal{background:rgba(201,160,56,.12);border-radius:6px;font-weight:700;}
+  #navFabRefresh{border:2px solid rgba(31,174,94,.5);background:rgba(31,174,94,.14);color:var(--bl-green);}
+  #navFabRefresh.spin span{display:inline-block;animation:rfSpin .8s linear infinite;}
+  @keyframes rfSpin{to{transform:rotate(360deg);}}
+  #navFabRank{border:2px solid rgba(168,85,247,.45);background:rgba(168,85,247,.14);color:#c4a3fb;}
+  #navFabRank.rank-pulse{animation:rankFabPulse 1.6s infinite;}
+  @keyframes rankFabPulse{
+    0%,100%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 0 rgba(168,85,247,.45);}
+    50%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 9px rgba(168,85,247,0);}
+  }
+  #rankFabDot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:var(--bl-red);border:2px solid var(--bl-navy);display:none;}
+>>>>>>> main
   @keyframes navPulse{
     0%,100%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 0 rgba(201,160,56,.35);}
     50%{box-shadow:0 3px 14px rgba(0,0,0,.4),0 0 0 8px rgba(201,160,56,0);}
@@ -318,6 +365,10 @@
 </head>
 <body>
 
+<<<<<<< HEAD
+=======
+<div id="topFixed">
+>>>>>>> main
 <header class="bl-header">
   <div class="starball" aria-hidden="true">
     <div class="starball-center"></div>
@@ -336,8 +387,20 @@
   <div id="loggedInBar" style="display:none;margin-top:6px;font-size:11px;color:var(--bl-grey);">
     <span id="loggedInAs"></span> · <span id="logoutLink" style="color:var(--bl-cyan);cursor:pointer;text-decoration:underline;">kijelentkezés</span>
   </div>
+<<<<<<< HEAD
   <button onclick="openSupportModal()" style="margin-top:8px;padding:6px 14px;border-radius:20px;border:1.5px solid var(--bl-gold);background:rgba(201,160,56,.1);color:var(--bl-gold);font-size:12px;font-weight:700;cursor:pointer;">☕ Támogass</button>
 </header>
+=======
+  <div id="hdrActions">
+  <button id="navFabRefresh" class="nav-fab" onclick="manualRefresh()" title="Frissítés (élő állás)"><span>🔄</span></button>
+  <button id="navFabRank" class="nav-fab" onclick="openRankWatchModal()" title="Ranglista-figyelő">📊<span id="rankFabDot"></span></button>
+  <button onclick="openSupportModal()" style="padding:6px 14px;border-radius:20px;border:1.5px solid var(--bl-gold);background:rgba(201,160,56,.1);color:var(--bl-gold);font-size:12px;font-weight:700;cursor:pointer;">☕ Támogass</button>
+  <button id="navFabUp" class="nav-fab" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Fel">▲</button>
+  <button id="navFabNext" class="nav-fab" onclick="jumpToNextUntipped()" title="Következő tippeletlen meccs">🎯</button>
+  </div>
+</header>
+<div id="liveTicker" aria-live="polite"></div>
+>>>>>>> main
 
 <!-- TÁMOGATÁS MODAL — a VB Gólszaglóból átemelve (Revolut link, QR, IBAN, havi gyűjtőméter) -->
 <div id="supportModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(6px);z-index:250;align-items:center;justify-content:center;padding:20px;">
@@ -469,6 +532,10 @@
   <button data-tab="tab-szabalyok">ℹ️ Szabályok</button>
   <button data-tab="tab-admin" class="admin-only">🔧 Admin</button>
 </nav>
+<<<<<<< HEAD
+=======
+</div>
+>>>>>>> main
 
 <main>
 
@@ -784,8 +851,33 @@
 
 </main>
 
+<<<<<<< HEAD
 <button id="navFabUp" class="nav-fab" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Fel">▲</button>
 <button id="navFabNext" class="nav-fab" onclick="jumpToNextUntipped()" title="Következő tippeletlen meccs">🎯</button>
+=======
+
+<!-- RANGLISTA-FIGYELŐ MODAL — élő meccsek alapján összegzi, hogyan állna
+     most a ranglista, és kiemeli a CURRENT_USER helyezés-változását. -->
+
+<div id="commentaryModal" style="display:none;position:fixed;inset:0;z-index:262;background:rgba(0,0,0,.7);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)closeCommentary()">
+  <div style="width:100%;max-width:480px;max-height:84vh;background:linear-gradient(180deg,var(--bl-navy2),#0c0e26);border:2px solid rgba(0,200,255,.4);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="padding:16px 18px 6px;flex-shrink:0;display:flex;align-items:flex-start;justify-content:space-between;">
+      <div><div style="font-size:11px;color:var(--bl-cyan);font-weight:800;margin-bottom:2px;">📝 SZÖVEGES KÖZVETÍTÉS</div><div id="commentaryTitle" style="font-size:15px;font-weight:800;"></div></div>
+      <button onclick="closeCommentary()" style="background:none;border:none;color:var(--bl-grey);font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <div id="commentaryContent" style="flex:1;overflow-y:auto;padding:0 16px 16px;"></div>
+  </div>
+</div>
+<div id="rankWatchModal" style="display:none;position:fixed;inset:0;z-index:261;background:rgba(0,0,0,.7);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="width:100%;max-width:460px;max-height:82vh;background:linear-gradient(180deg,var(--bl-navy2),#0c0e26);border:2px solid rgba(168,85,247,.4);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);">
+    <div style="padding:16px 18px 8px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:16px;color:#c4a3fb;font-weight:800;">📊 Ranglista-figyelő</span>
+      <button onclick="document.getElementById('rankWatchModal').style.display='none'" style="background:none;border:none;color:var(--bl-grey);font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <div id="rankWatchContent" style="flex:1;overflow-y:auto;padding:0 16px 16px;"></div>
+  </div>
+</div>
+>>>>>>> main
 
 <script>
 /* =====================================================================
@@ -1474,6 +1566,239 @@ function parseMatchEvents(summaryData, homeEspnId, awayEspnId){
   });
 }
 
+<<<<<<< HEAD
+=======
+/* =====================================================================
+   SZÖVEGES KÖZVETÍTÉS (magyarul) — csak a COMMENTARY_TEAMS csapatainak
+   meccseihez (most: Manchester United). Az ESPN summary "commentary"
+   listáját (angol szöveg) szabály-alapon fordítjuk magyarra; ami nem
+   fordítható megbízhatóan, azt NEM mutatjuk angolul keverve, hanem
+   kihagyjuk és jelezzük a számát (poka-yoke: inkább hiányjelzés, mint
+   félrefordítás). Ha nincs commentary, a gól/lap eseményekből (MATCH_EVENTS)
+   építünk időrendi leírást. Csak OLVAS (nincs Firebase-írás).
+   ===================================================================== */
+const COMMENTARY_TEAMS = ["MUN"];
+const COMMENTARY_CACHE = {};      // matchId -> {items:[{min,icon,text,kind}], skipped:n}
+const _commentaryFinal = new Set();
+let _commentaryOpenId = null;
+let _commentaryTimer = null;
+let _commentaryFilter = "all";    // "all" | "key"
+
+function hasCommentary(m){ return COMMENTARY_TEAMS.includes(m.homeId) || COMMENTARY_TEAMS.includes(m.awayId); }
+
+function _huShotFragment(s){
+  const parts = [];
+  if(/header/i.test(s)) parts.push("fejes");
+  else if(/right footed/i.test(s)) parts.push("jobblábas lövés");
+  else if(/left footed/i.test(s)) parts.push("ballábas lövés");
+  else if(/penalty/i.test(s)) parts.push("tizenegyes");
+  else if(/shot|effort/i.test(s)) parts.push("lövés");
+  const loc = [
+    [/from the centre of the box/i,"a tizenhatoson belül középről"],
+    [/from the right side of the box/i,"a tizenhatos jobb oldaláról"],
+    [/from the left side of the box/i,"a tizenhatos bal oldaláról"],
+    [/from very close range/i,"nagyon közelről"],
+    [/from outside the box/i,"a tizenhatoson kívülről"],
+    [/from a difficult angle on the right/i,"nehéz szögből jobbról"],
+    [/from a difficult angle on the left/i,"nehéz szögből balról"],
+    [/from a difficult angle/i,"nehéz szögből"],
+    [/direct free kick/i,"közvetlen szabadrúgásból"],
+    [/from the right wing/i,"a jobb szélről"],
+    [/from the left wing/i,"a bal szélről"],
+    [/from more than 35 yards/i,"nagyon messziről"],
+  ].find(([re])=>re.test(s));
+  if(loc) parts.push(loc[1]);
+  const tgt = [
+    [/top left corner/i,"a bal felső sarokba"],
+    [/top right corner/i,"a jobb felső sarokba"],
+    [/bottom left corner/i,"az alsó bal sarokba"],
+    [/bottom right corner/i,"az alsó jobb sarokba"],
+    [/centre of the goal/i,"a kapu közepébe"],
+    [/hits the bar/i,"a keresztlécet találja"],
+    [/hits the (?:right|left) post/i,"a kapufát találja"],
+    [/misses to the left/i,"balra mellé"],
+    [/misses to the right/i,"jobbra mellé"],
+    [/too high|over the bar/i,"a kapu fölé"],
+    [/high and wide to the left/i,"magasan, balra mellé"],
+    [/high and wide to the right/i,"magasan, jobbra mellé"],
+  ].find(([re])=>re.test(s));
+  if(tgt) parts.push(tgt[1]);
+  const ctx = [
+    [/following a corner/i,"szögletet követően"],
+    [/following a set piece/i,"pontrúgás után"],
+    [/following a fast break/i,"gyors ellentámadás után"],
+    [/following a throw-in/i,"bedobás után"],
+  ].find(([re])=>re.test(s));
+  if(ctx) parts.push(ctx[1]);
+  return parts.join(", ");
+}
+function _huAssist(s){
+  const m = s.match(/Assisted by (.+?)(?: with .*)?\.?$/i);
+  return m ? ` Előkészítő: ${m[1].replace(/\.$/,"")}.` : "";
+}
+const _HU_REASON = [
+  [/bad foul|rough/i,"durva szabálytalanság"],[/unsporting/i,"sportszerűtlen viselkedés"],
+  [/dissent/i,"reklamálás"],[/time wasting/i,"időhúzás"],[/hand ?ball/i,"kézzel érintés"],
+  [/persistent/i,"ismételt szabálytalanság"],[/simulation|diving/i,"szimuláció"],
+];
+const _HU_ZONE = [
+  [/defensive half/i,"a saját térfelén"],[/attacking half/i,"az ellenfél térfelén"],
+  [/right wing/i,"a jobb szélen"],[/left wing/i,"a bal szélen"],
+];
+
+// Egy ESPN-szöveg magyarra fordítása. Null, ha nem ismerjük fel megbízhatóan.
+function huCommentary(raw){
+  const t = String(raw||"").replace(/\s+/g," ").trim();
+  if(!t) return null;
+  let m;
+  if(/^Lineups are announced/i.test(t)) return {icon:"📋",kind:"info",text:"Kihirdették a kezdőcsapatokat, a játékosok melegítenek."};
+  if(/^First Half begins/i.test(t)) return {icon:"▶️",kind:"info",text:"Elkezdődik az első félidő."};
+  if(/^Second Half begins/i.test(t)) return {icon:"▶️",kind:"info",text:"Elkezdődik a második félidő."};
+  if((m=t.match(/^First Half ends,?\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⏸️",kind:"info",text:`Vége az első félidőnek: ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^(?:Second Half|Match) ends,?\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"🏁",kind:"info",text:`Vége a mérkőzésnek: ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^Own Goal by (.+?),\s*(.+?)\.\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⚽",kind:"goal",text:`ÖNGÓL! ${m[1]} (${m[2]}) a saját kapujába találta a labdát. Állás: ${m[3]} ${m[4]}–${m[6]} ${m[5]}.`};
+  if((m=t.match(/^Goal!\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.\s*(.+?)\s\((.+?)\)\s*(.*)$/i))){
+    const pen = /converts the penalty/i.test(m[7]);
+    const frag = _huShotFragment(m[7]);
+    return {icon:"⚽",kind:"goal",text:`GÓÓÓL! ${m[1]} ${m[2]}–${m[4]} ${m[3]}. ${pen?"Büntetőből ":""}${m[5]} (${m[6]})${frag?" – "+frag:""}.${_huAssist(m[7])}`};
+  }
+  if((m=t.match(/^Goal!\s*(.+?)\s(\d+),\s*(.+?)\s(\d+)\.?/i))) return {icon:"⚽",kind:"goal",text:`GÓÓÓL! ${m[1]} ${m[2]}–${m[4]} ${m[3]}.`};
+  if((m=t.match(/^Attempt (saved|missed|blocked)\.\s*(.+?)\s\((.+?)\)\s*(.*)$/i))){
+    const lbl = {saved:"Védett lövés",missed:"Kapu mellé",blocked:"Blokkolt lövés"}[m[1].toLowerCase()];
+    const frag = _huShotFragment(m[4]);
+    return {icon:"🎯",kind:"shot",text:`${lbl}: ${m[2]} (${m[3]})${frag?" – "+frag:""}.${_huAssist(m[4])}`};
+  }
+  if((m=t.match(/^Penalty saved!\s*(.+?)\s\((.+?)\)/i))) return {icon:"🧤",kind:"goal",text:`Védett tizenegyes! ${m[1]} (${m[2]}) büntetőjét hárítja a kapus.`};
+  if((m=t.match(/^Penalty missed!\s*(.+?)\s\((.+?)\)/i))) return {icon:"❌",kind:"goal",text:`Kihagyott tizenegyes! ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^Penalty conceded by (.+?)\s\((.+?)\)/i))) return {icon:"⚠️",kind:"goal",text:`Tizenegyest ítéltek! ${m[1]} (${m[2]}) szabálytalankodott a tizenhatoson belül.`};
+  if((m=t.match(/^Corner,\s*(.+?)\.\s*Conceded by (.+?)\.?$/i))) return {icon:"🚩",kind:"minor",text:`Szöglet: ${m[1]} javára (${m[2]} ütötte ki).`};
+  if((m=t.match(/^Foul by (.+?)\s\((.+?)\)\.?$/i))) return {icon:"🦶",kind:"minor",text:`Szabálytalanság: ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^Hand ball by (.+?)\s\((.+?)\)\.?$/i))) return {icon:"✋",kind:"minor",text:`Kézzel érintés: ${m[1]} (${m[2]}).`};
+  if((m=t.match(/^(.+?)\s\((.+?)\) wins a free kick(?: in the)?\s*(.*?)\.?$/i))){
+    const z = _HU_ZONE.find(([re])=>re.test(m[3]));
+    return {icon:"🦶",kind:"minor",text:`${m[1]} (${m[2]}) szabadrúgást harcol ki${z?" "+z[1]:""}.`};
+  }
+  if((m=t.match(/^Offside,\s*(.+?)\.(?:.*?but (.+?) is caught offside)?/i))) return {icon:"🚫",kind:"minor",text:`Les: ${m[1]}${m[2]?" ("+m[2]+")":""}.`};
+  if((m=t.match(/^(.+?)\s\((.+?)\) is shown the yellow card(?: for (.+?))?\.?$/i))){
+    const r = m[3] && _HU_REASON.find(([re])=>re.test(m[3]));
+    return {icon:"🟨",kind:"card",text:`Sárga lap: ${m[1]} (${m[2]})${r?" – "+r[1]:""}.`};
+  }
+  if((m=t.match(/^(.+?)\s\((.+?)\) is shown the red card/i))) return {icon:"🟥",kind:"card",text:`Piros lap! ${m[1]} (${m[2]}) kiállítva.`};
+  if((m=t.match(/^Substitution,\s*(.+?)\.\s*(.+?) replaces (.+?)(?: because of an injury)?\.?$/i))){
+    const inj = /because of an injury/i.test(t);
+    return {icon:"🔄",kind:"sub",text:`Csere (${m[1]}): ${m[2]} lép be ${m[3]} helyére${inj?" – sérülés miatt":""}.`};
+  }
+  if((m=t.match(/^Delay in match\s*(.+?)\s\((.+?)\) because of an injury/i))) return {icon:"🩹",kind:"minor",text:`Szünet a játékban: ${m[1]} (${m[2]}) sérülés miatt.`};
+  if(/^Delay over/i.test(t)) return {icon:"▶️",kind:"minor",text:"Folytatódik a játék."};
+  if(/^Delay in match/i.test(t)) return {icon:"⏸️",kind:"minor",text:"Játékmegszakítás."};
+  if((m=t.match(/^VAR Decision:\s*(.*)$/i))){
+    const d = [[/goal awarded/i,"a gól megadva"],[/goal disallowed|no goal/i,"a gól érvénytelen"],[/no penalty/i,"nincs tizenegyes"],[/penalty/i,"tizenegyes"],[/red card/i,"piros lap"],[/offside/i,"les"]].find(([re])=>re.test(m[1]));
+    return {icon:"📺",kind:"var",text:`VAR-döntés${d?": "+d[1]:""}.`};
+  }
+  if((m=t.match(/(\d+)\s+minutes?.*?(?:added|stoppage|additional)/i))) return {icon:"⏱️",kind:"info",text:`Hosszabbítás: ${m[1]} perc.`};
+  return null;
+}
+
+// A commentary + (tartalékként) MATCH_EVENTS alapján elkészíti a magyar időrendi listát.
+function buildCommentaryItems(data, matchId){
+  const items = []; let skipped = 0;
+  (data && data.commentary || []).forEach(c=>{
+    const tr = huCommentary(c.text || (c.play && c.play.text));
+    const min = (c.time && c.time.displayValue) || (c.play && c.play.clock && c.play.clock.displayValue) || "";
+    if(!tr){ skipped++; return; }
+    items.push({ min, icon:tr.icon, text:tr.text, kind:tr.kind, seq: c.sequence != null ? Number(c.sequence) : items.length });
+  });
+  if(!items.length && MATCH_EVENTS[matchId]){
+    MATCH_EVENTS[matchId].forEach((e,i)=>{
+      const m = LEAGUE_MATCHES.find(x=>x.id===matchId);
+      const team = m ? (e.isHome ? m.teamHome : m.teamAway) : "";
+      const txt = e.kind==="goal" ? `${e.ownGoal?"ÖNGÓL":"GÓL"}: ${e.player} (${team})`
+        : (e.kind==="yellow" ? `Sárga lap: ${e.player} (${team})` : `Piros lap: ${e.player} (${team})`);
+      items.push({ min:e.minute, icon:e.kind==="goal"?"⚽":(e.kind==="yellow"?"🟨":"🟥"), text:txt+".", kind:e.kind==="goal"?"goal":"card", seq:i });
+    });
+  }
+  items.sort((a,b)=> a.seq-b.seq);
+  return { items, skipped };
+}
+
+async function ensureEspnEventId(match){
+  if(match.espnEventId) return true;
+  try{
+    const res = await fetch(`${ESPN_CL_SCOREBOARD}?dates=${match.huDate.replace(/-/g,"")}`);
+    if(!res.ok) return false;
+    const data = await res.json();
+    (data.events||[]).forEach(ev=>matchEspnEventToLocal(ev, match.huDate));
+  }catch(e){}
+  return !!match.espnEventId;
+}
+
+async function fetchCommentary(match){
+  if(_commentaryFinal.has(match.id) && COMMENTARY_CACHE[match.id]) return COMMENTARY_CACHE[match.id];
+  if(!(await ensureEspnEventId(match))) return COMMENTARY_CACHE[match.id] || null;
+  try{
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=${match.espnEventId}`);
+    if(!res.ok) return COMMENTARY_CACHE[match.id] || null;
+    const data = await res.json();
+    const built = buildCommentaryItems(data, match.id);
+    COMMENTARY_CACHE[match.id] = built;
+    if(match.ftHome != null && built.items.length) _commentaryFinal.add(match.id);
+    return built;
+  }catch(e){ return COMMENTARY_CACHE[match.id] || null; }
+}
+
+function setCommentaryFilter(f){ _commentaryFilter = f; renderCommentaryModal(); }
+
+function renderCommentaryModal(){
+  const el = document.getElementById("commentaryContent");
+  const m = LEAGUE_MATCHES.find(x=>x.id===_commentaryOpenId);
+  if(!el || !m) return;
+  const live = LIVE_SCORES[m.id];
+  const hasFt = m.ftHome != null;
+  const score = hasFt ? `${m.ftHome} : ${m.ftAway}` : (live ? `${live.home} : ${live.away}` : "–");
+  const status = hasFt ? "🔒 Vége" : (live ? `🔴 Élő${live.clock?" · "+live.clock:""}` : "");
+  document.getElementById("commentaryTitle").innerHTML =
+    `${escapeHtml(m.teamHome)} <span style="color:${live&&!hasFt?'var(--bl-red)':'var(--bl-gold)'};font-weight:800;">${score}</span> ${escapeHtml(m.teamAway)}` +
+    `<div style="font-size:11px;color:var(--bl-grey);font-weight:400;margin-top:2px;">${status}</div>`;
+  const c = COMMENTARY_CACHE[m.id];
+  let html = `<div style="display:flex;gap:6px;margin:6px 0 10px;">
+    <button class="comm-filter ${_commentaryFilter==='all'?'on':''}" onclick="setCommentaryFilter('all')">Minden</button>
+    <button class="comm-filter ${_commentaryFilter==='key'?'on':''}" onclick="setCommentaryFilter('key')">Főbb események</button></div>`;
+  if(!c){
+    html += `<div class="placeholder-note">⏳ Betöltés… (ha sokáig nem jelenik meg semmi, az ESPN még nem adott szöveges közvetítést ehhez a meccshez.)</div>`;
+  } else if(!c.items.length){
+    html += `<div class="placeholder-note">Ehhez a meccshez az ESPN még nem ad szöveges közvetítést.</div>`;
+  } else {
+    const keyKinds = new Set(["goal","card","sub","var","yellow","red"]);
+    const rows = c.items.filter(i=>_commentaryFilter==="all" || keyKinds.has(i.kind) || i.kind==="info").slice().reverse();
+    html += rows.map(i=>`<div class="comm-row ${i.kind==='goal'?'comm-goal':''}">
+      <span class="comm-min">${escapeHtml(i.min)}</span><span class="comm-ic">${i.icon}</span><span class="comm-tx">${escapeHtml(i.text)}</span></div>`).join("");
+    if(c.skipped) html += `<div style="font-size:10px;color:var(--bl-grey);text-align:center;padding-top:8px;">${c.skipped} további esemény nem fordítható, ezeket kihagytuk.</div>`;
+  }
+  el.innerHTML = html;
+}
+
+async function refreshCommentaryModal(){
+  const m = LEAGUE_MATCHES.find(x=>x.id===_commentaryOpenId);
+  const modal = document.getElementById("commentaryModal");
+  if(!m || !modal || modal.style.display!=="flex"){ clearInterval(_commentaryTimer); _commentaryTimer=null; return; }
+  await fetchCommentary(m);
+  renderCommentaryModal();
+}
+
+function openCommentary(matchId){
+  _commentaryOpenId = matchId;
+  document.getElementById("commentaryModal").style.display = "flex";
+  renderCommentaryModal();
+  refreshCommentaryModal();
+  clearInterval(_commentaryTimer);
+  _commentaryTimer = setInterval(refreshCommentaryModal, 30*1000);
+}
+function closeCommentary(){
+  document.getElementById("commentaryModal").style.display = "none";
+  clearInterval(_commentaryTimer); _commentaryTimer = null;
+}
+
+>>>>>>> main
 async function fetchMatchEvents(match, sportPath){
   if(!match.espnEventId) return;
   if(_finalEventsFetched.has(match.id)) return; // már lezárt meccsnél nem kérdezünk rá újra
@@ -1530,10 +1855,28 @@ async function refreshLiveScores(){
   if(changed) renderAll();
 }
 
+<<<<<<< HEAD
 // Induláskor egyszer, majd percenként — mindenkinél fut, nem csak adminnál,
 // mivel csak olvas (ESPN), nem ír Firebase-be.
 refreshLiveScores();
 setInterval(refreshLiveScores, 60*1000);
+=======
+// Induláskor egyszer, majd 30 másodpercenként — mindenkinél fut, nem csak adminnál,
+// mivel csak olvas (ESPN), nem ír Firebase-be.
+// Automatikus frissítés 30 mp-enként: a 🔄 ikon ugyanúgy forog, mint kézi nyomásnál.
+async function autoRefreshTick(){
+  const btn = document.getElementById("navFabRefresh");
+  if(btn) btn.classList.add("spin");
+  const t0 = Date.now();
+  try{ await refreshLiveScores(); }
+  finally{
+    // legalább ~0,8 mp-ig látszódjon a forgás, hogy a gyors válasz se tűnjön el
+    setTimeout(()=>{ if(btn) btn.classList.remove("spin"); }, Math.max(0, 800-(Date.now()-t0)));
+  }
+}
+autoRefreshTick();
+setInterval(autoRefreshTick, 30*1000);
+>>>>>>> main
 
 
 /* =====================================================================
@@ -2222,6 +2565,10 @@ function renderMatchRow(match, isKnockout){
   // Gólszerzők/lapok + a tippelők tippjei — csak kick-off UTÁN látszik
   let liveInfoBlock = "";
   if(locked){
+<<<<<<< HEAD
+=======
+    if(hasCommentary(match)) liveInfoBlock += `<button class="comm-btn" onclick="openCommentary('${match.id}')">📝 Szöveges közvetítés</button>`;
+>>>>>>> main
     const events = MATCH_EVENTS[match.id];
     if(events && events.length){
       const rows = events.map(e=>{
@@ -2520,7 +2867,11 @@ function jumpToNextUntipped(){
 function scrollToMatch(matchId){
   const card = document.querySelector(`.match-card[data-match-id="${matchId}"]`);
   if(!card) return;
+<<<<<<< HEAD
   const navH = document.querySelector("nav.bl-tabs") ? document.querySelector("nav.bl-tabs").offsetHeight + 8 : 0;
+=======
+  const navH = document.getElementById("topFixed") ? document.getElementById("topFixed").offsetHeight + 8 : 0;
+>>>>>>> main
   window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - navH, behavior: "smooth" });
   card.classList.remove("md-highlight");
   void card.offsetWidth; // reflow, hogy az animáció újra elinduljon ismételt ugrásnál is
@@ -2684,7 +3035,18 @@ async function cleanupLegacyTips(){
   }
 }
 
+<<<<<<< HEAD
 function computeLeaderboard(){
+=======
+// useLive=true: a még le nem zárt (nincs FT), de ÉPPEN ÉLŐ (LIVE_SCORES-ban
+// szereplő) meccseket a jelenlegi állással "ideiglenes eredményként" veszi
+// figyelembe — ugyanazzal a pseudoMatch-mintával, mint a kártyán látható
+// élő pontszám-jelvény (lásd fentebb). Ez egy VETÍTETT, nem végleges
+// ranglista — a tényleges (useLive=false, alapértelmezett) ranglistát sosem
+// módosítja, csak a Ranglista-figyelő popup "mi lenne, ha most érne véget"
+// nézetéhez használjuk.
+function computeLeaderboard(useLive){
+>>>>>>> main
   // Poka-yoke védelem: csak olyan ALL_TIPS-kulcsot dolgozunk fel, ami egy
   // VALÓS meccs-ID (LEAGUE_MATCHES-ben szereplő). A korábbi (már javított)
   // tips/{user}/{matchId} útvonal-sorrendből maradt Firebase-ben pár régi
@@ -2703,18 +3065,37 @@ function computeLeaderboard(){
 
   const rows = [];
   users.forEach(safe=>{
+<<<<<<< HEAD
     let pts=0, tipped=0, pending=0, exact=0;
+=======
+    let pts=0, tipped=0, pending=0, exact=0, live=0;
+>>>>>>> main
     scoringMatches.forEach(m=>{
       const tip = ALL_TIPS[m.id] ? ALL_TIPS[m.id][safe] : null;
       if(!tip) return;
       const hasFt = m.ftHome!=null && m.ftAway!=null;
+<<<<<<< HEAD
       if(!hasFt){ pending++; return; }
+=======
+      if(!hasFt){
+        const liveScore = useLive ? LIVE_SCORES[m.id] : null;
+        if(!liveScore){ pending++; return; }
+        const pseudoMatch = { ...m, ftHome: liveScore.home, ftAway: liveScore.away };
+        tipped++; live++;
+        pts += calcTipPoints(pseudoMatch, tip);
+        return;
+      }
+>>>>>>> main
       tipped++;
       pts += calcTipPoints(m, tip);
       if(tip.scoreHome === m.ftHome && tip.scoreAway === m.ftAway) exact++;
     });
     const displayName = (ALL_USERS[safe] && ALL_USERS[safe].name) || safe;
+<<<<<<< HEAD
     rows.push({ safe, name:displayName, pts, tipped, pending, exact });
+=======
+    rows.push({ safe, name:displayName, pts, tipped, pending, exact, live });
+>>>>>>> main
   });
 
   rows.sort((a,b)=> b.pts-a.pts || b.exact-a.exact || b.tipped-a.tipped);
@@ -2908,6 +3289,148 @@ function renderLeaderboardTab(){
       ${i<3 ? `<div style="margin-left:auto;flex-shrink:0;font-size:14px;font-weight:800;color:var(--bl-gold);">${prizes[i]}</div>` : ''}
     </div>`;
   }).join("");
+<<<<<<< HEAD
+=======
+
+  checkRankChanges(rows);
+}
+
+/* =====================================================================
+   RANGLISTA-FIGYELŐ — minden renderLeaderboardTab()-hívás (azaz minden
+   renderAll(), azaz minden élő-frissítés/admin-mentés/tippmentés) után
+   lefut. Két, EGYMÁSTÓL FÜGGETLEN pillanatképet hasonlít a megelőzőhöz:
+     1) "real" — a TÉNYLEGES (rögzített FT-eredményeken alapuló) ranglista,
+        csak akkor változik, ha admin rögzít egy eredményt.
+     2) "live" — a computeLeaderboard(true) VETÍTETT ranglistája, ami a
+        jelenleg élő meccsek pillanatnyi állásával számol, és percenként
+        (refreshLiveScores) mindenkinél frissül — ez adja a "hogyan alakul"
+        érzést anélkül, hogy bármit is Firebase-be írnánk.
+   Csak a BEJELENTKEZETT felhasználó (CURRENT_USER) saját előrelépésekor
+   szólalunk meg (poka-yoke: nem zaklatjuk mindenki mással, csak azzal,
+   akit érint), és csak akkor, ha már volt korábbi pillanatkép (első
+   betöltéskor nincs "előző" állapot, amihez képest előre lehetne lépni).
+   ===================================================================== */
+let _prevRealRanks = null;   // {safe: 0-based rank} — utolsó TÉNYLEGES pillanatkép
+let _prevLiveRanks = null;   // {safe: 0-based rank} — utolsó ÉLŐ-vetített pillanatkép
+let _rankEventLog = [];      // legutóbbi néhány rangsor-esemény szövege (a popuphoz)
+
+function _rankMapOf(rows){
+  const map = {};
+  rows.forEach((r,i)=> map[r.safe] = i);
+  return map;
+}
+
+function checkRankChanges(realRows){
+  // --- 1) TÉNYLEGES ranglista-elmozdulás ---
+  const realMap = _rankMapOf(realRows);
+  if(CURRENT_USER && _prevRealRanks && Object.prototype.hasOwnProperty.call(_prevRealRanks, CURRENT_USER)){
+    const prevRank = _prevRealRanks[CURRENT_USER];
+    const newRank = realMap[CURRENT_USER];
+    if(newRank != null && newRank < prevRank){
+      showToastBL(`⬆️ Előreléptél a ranglistán! Most: ${newRank+1}. hely (előző: ${prevRank+1}.)`);
+      _rankEventLog.unshift(`✅ Rögzített eredmény alapján ${prevRank+1}. → ${newRank+1}. hely`);
+      _rankEventLog = _rankEventLog.slice(0,8);
+      _flagRankNotification();
+    }
+  }
+  _prevRealRanks = realMap;
+
+  // --- 2) ÉLŐ-vetített ranglista-elmozdulás (csak ha van éppen élő meccs) ---
+  const hasLiveMatch = Object.keys(LIVE_SCORES).length > 0;
+  if(hasLiveMatch){
+    const liveRows = computeLeaderboard(true);
+    const liveMap = _rankMapOf(liveRows);
+    if(CURRENT_USER && _prevLiveRanks && Object.prototype.hasOwnProperty.call(_prevLiveRanks, CURRENT_USER)){
+      const prevRank = _prevLiveRanks[CURRENT_USER];
+      const newRank = liveMap[CURRENT_USER];
+      if(newRank != null && newRank < prevRank){
+        showToastBL(`⏱️ Élő állás szerint feljebb lépnél: ${newRank+1}. hely (előző: ${prevRank+1}.)`);
+        _rankEventLog.unshift(`⏱️ Élő állás alapján ${prevRank+1}. → ${newRank+1}. hely`);
+        _rankEventLog = _rankEventLog.slice(0,8);
+        _flagRankNotification();
+      }
+    }
+    _prevLiveRanks = liveMap;
+  } else {
+    _prevLiveRanks = null; // nincs élő meccs — a következő élő meccskor friss bázisról induljon
+  }
+
+  // Ha a popup épp nyitva van, azonnal frissítjük a tartalmát is.
+  const modal = document.getElementById("rankWatchModal");
+  if(modal && modal.style.display === "flex") renderRankWatchModal();
+}
+
+function _flagRankNotification(){
+  const dot = document.getElementById("rankFabDot");
+  const fab = document.getElementById("navFabRank");
+  if(dot) dot.style.display = "block";
+  if(fab) fab.classList.add("rank-pulse");
+}
+
+function openRankWatchModal(){
+  renderRankWatchModal();
+  document.getElementById("rankWatchModal").style.display = "flex";
+  const dot = document.getElementById("rankFabDot");
+  const fab = document.getElementById("navFabRank");
+  if(dot) dot.style.display = "none";
+  if(fab) fab.classList.remove("rank-pulse");
+}
+
+function renderRankWatchModal(){
+  const el = document.getElementById("rankWatchContent");
+  if(!el) return;
+
+  const liveMatchIds = Object.keys(LIVE_SCORES);
+  const realRows = computeLeaderboard();
+  const realMap = _rankMapOf(realRows);
+
+  let html = "";
+
+  // --- Élő meccsek összegzése ---
+  if(liveMatchIds.length){
+    html += `<div style="font-size:11px;color:var(--bl-grey);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px;">🔴 Élő meccsek</div>`;
+    liveMatchIds.forEach(id=>{
+      const m = LEAGUE_MATCHES.find(x=>x.id===id);
+      const live = LIVE_SCORES[id];
+      if(!m || !live) return;
+      html += `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12.5px;">
+        <span style="flex:1;">${escapeHtml(m.teamHome)} – ${escapeHtml(m.teamAway)}</span>
+        <span style="font-weight:800;color:var(--bl-red);">${live.home}:${live.away}</span>
+        <span style="font-size:10px;color:var(--bl-grey);min-width:48px;text-align:right;">${escapeHtml(live.clock||"")}</span>
+      </div>`;
+    });
+
+    const liveRows = computeLeaderboard(true);
+    html += `<div style="font-size:11px;color:var(--bl-grey);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px;">📊 Várható ranglista — ha most érnének véget</div>`;
+    html += liveRows.slice(0, Math.max(10, realMap[CURRENT_USER]!=null ? realMap[CURRENT_USER]+3 : 10)).map((r,i)=>{
+      const me = r.safe === CURRENT_USER;
+      const realRank = realMap[r.safe];
+      let arrow = `<span style="color:var(--bl-grey);">–</span>`;
+      if(realRank != null){
+        if(i < realRank) arrow = `<span style="color:var(--bl-green);font-weight:800;">▲ ${realRank-i}</span>`;
+        else if(i > realRank) arrow = `<span style="color:var(--bl-red);font-weight:800;">▼ ${i-realRank}</span>`;
+      }
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.05);${me?'background:rgba(168,85,247,.1);border-radius:6px;':''}">
+        <span style="width:22px;font-weight:700;color:${i<3?'var(--bl-gold)':'var(--bl-grey)'};">${i+1}.</span>
+        <span style="flex:1;font-size:12.5px;font-weight:600;">${escapeHtml(r.name)}${me?' <span style="color:#c4a3fb;font-size:10.5px;">(te)</span>':''}</span>
+        <span style="font-size:13px;font-weight:800;">${r.pts} <span style="font-size:10px;font-weight:400;color:var(--bl-grey);">pt</span></span>
+        <span style="min-width:30px;text-align:right;font-size:11px;">${arrow}</span>
+      </div>`;
+    }).join("");
+  } else {
+    html += `<div class="placeholder-note">Jelenleg nincs élő BL-mérkőzés. Amint elkezdődik egy meccs, itt látod majd, hogyan alakulna a ranglista a pillanatnyi állás alapján — és szólunk, ha előrébb lépnél.</div>`;
+  }
+
+  // --- Legutóbbi rangsor-események ---
+  html += `<div style="font-size:11px;color:var(--bl-grey);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px;">🕘 Legutóbbi változások nálad</div>`;
+  if(_rankEventLog.length){
+    html += _rankEventLog.map(line=>`<div style="font-size:12px;color:rgba(240,244,240,.8);padding:3px 0;">${escapeHtml(line)}</div>`).join("");
+  } else {
+    html += `<div class="placeholder-note">Még nincs rögzített elmozdulás ebben a böngészőben.</div>`;
+  }
+
+  el.innerHTML = html;
+>>>>>>> main
 }
 
 function escapeHtml(s){
@@ -3235,6 +3758,53 @@ document.querySelectorAll("nav.bl-tabs button").forEach(btn=>{
   });
 });
 
+<<<<<<< HEAD
+=======
+
+/* =====================================================================
+   ÉLŐ EREDMÉNY-SZALAG — hírszalag-szerű futó sáv az oldal tetején.
+   Forrás: LIVE_SCORES (élő) + a MAI napon már lezárt meccsek (m.ftHome).
+   Csak olvas, minden renderAll()-nál újraépül; ha nincs mit mutatni, rejtett.
+   Kattintásra a meccskártyához ugrik.
+   ===================================================================== */
+function renderLiveTicker(){
+  const el = document.getElementById("liveTicker");
+  if(!el) return;
+  const today = getBudapestToday();
+  const items = [];
+  LEAGUE_MATCHES.forEach(m=>{
+    const live = LIVE_SCORES[m.id];
+    if(live && m.ftHome == null){
+      items.push(`<span class="tk-item" onclick="scrollToMatch('${m.id}')">🔴 ${escapeHtml(m.teamHome)} <span class="tk-score">${live.home}:${live.away}</span> ${escapeHtml(m.teamAway)}${live.clock?` <span class="tk-clock">${escapeHtml(live.clock)}</span>`:""}</span>`);
+    } else if(m.ftHome != null && m.ftAway != null && m.huDate === today){
+      items.push(`<span class="tk-item" onclick="scrollToMatch('${m.id}')">✅ ${escapeHtml(m.teamHome)} <span class="tk-score fin">${m.ftHome}:${m.ftAway}</span> ${escapeHtml(m.teamAway)} <span class="tk-clock" style="color:var(--bl-grey);">VÉGE</span></span>`);
+    }
+  });
+  if(!items.length){ el.style.display="none"; el.innerHTML=""; return; }
+  const hasLive = Object.keys(LIVE_SCORES).length > 0;
+  const one = items.join('<span class="tk-sep">•</span>');
+  // kétszer egymás után => folytonos, hézagmentes végtelen görgetés (-50%-ig mozog)
+  el.innerHTML = `<span class="tk-badge">${hasLive?"🔴 ÉLŐ":"MA"}</span><div class="tk-track" style="--tk-dur:${Math.max(18, items.length*9)}s;">${one}<span class="tk-sep">•</span>${one}<span class="tk-sep">•</span></div>`;
+  el.style.display = "block";
+}
+
+
+// Kézi frissítés gomb — mindenkinek az élő állást kérdezi le (csak olvas).
+// Adminnál ezen felül a mai lezárt eredményeket is rögzíti (autoFetchTodayResults).
+async function manualRefresh(){
+  const btn = document.getElementById("navFabRefresh");
+  if(!btn || btn.classList.contains("spin")) return;
+  btn.classList.add("spin");
+  try{
+    if(IS_ADMIN) await autoFetchTodayResults();
+    await refreshLiveScores();
+    renderAll();
+    showToastBL("🔄 Frissítve");
+  }catch(e){ showToastBL("❌ Frissítés sikertelen"); }
+  finally{ btn.classList.remove("spin"); }
+}
+
+>>>>>>> main
 function renderAll(){
   renderLeagueMatches();
   const standings = renderStandings();
@@ -3243,6 +3813,10 @@ function renderAll(){
   renderAdminPanel();
   renderTippekTab();
   renderLeaderboardTab();
+<<<<<<< HEAD
+=======
+  renderLiveTicker();
+>>>>>>> main
 }
 
 bindTipHandlers("ligaMatchesContainer");
