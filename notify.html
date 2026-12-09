@@ -161,18 +161,18 @@ button:disabled {
     </select>
 
     <label for="dbInput">📊 Üzenet:</label>
-    <textarea id="dbInput" placeholder="Pl: 2 tégla frissült ma" rows="6">🧱 Teljes oldal frissítve (2026. okt. 26.)
+    <textarea id="dbInput" placeholder="Pl: 2 tégla frissült ma" rows="6">🧱 Teljes oldal frissítve (2026. dec. 09.)
 
-🔥 Október 19–26-i költségvetési bejelentés és frissítések:
-• 💰 SZJA-csökkentés: 15% → 9% (minimálbérig terjedő jövedelem) | 2027-es költségvetés tervezet
-• 👨‍👩‍👧 Családi pótlék: duplázódik | 2027-es költségvetés tervezet
-• 👴 Minimumnyugdíj: 28k Ft → 120k Ft (inflációhoz kötve) | 13. havi, 14. havi nyugdíj megtartva
-• 🏥 Egészségügy: 500 Mrd Ft pluszforrás, várólisták csökkentésre 18,9 Mrd Ft (BCG-terv)
-• 💶 Euró bevezetés: 2030-as cél még nem törvény, reális időpont 2032+
-• 🇪🇺 Uniós pénzek: 16,4 Mrd EUR felszabadítása folyamatban
-• 💸 Költségvetési hiány: 8,3% → 4,9% | Új vagyonadó: 200 Mrd Ft/év
+🔥 December 2–9-i gazdasági fejlemények és frissítések:
+• ⛽ Üzemanyagárak csökkent: benzin 645→595 Ft/l (-7,8%), dízel 715→625 Ft/l (-12,6%)
+• 💰 SZJA-csökkentés: 15% → 9% (2027-ben költségvetési javaslat)
+• 👨‍👩‍👧 Családi pótlék: duplázódás (2027-es költségvetés)
+• 👴 Minimumnyugdíj: 28k Ft → 120k Ft kötve az inflációhoz (2027)
+• 💳 Dízeltámogatás: 1M autó tulajdonosa 20.000 Ft támogatás 4 részletben
+• 🏠 Rezsiárak: stabil szinten maradnak
+• 📊 Élelmiszer: minimális infláció (2-3%)
 
-📊 Pénztárcaindex, Mérleg frissítve</textarea>
+📊 Pénztárcaindex, Index, Mérleg frissítve</textarea>
 
     <label for="emailsInput">📧 Feliratkozók (vesszővel elválasztva):</label>
     <textarea id="emailsInput" placeholder="email1@example.com, email2@example.com">tothnemerika@gmail.com,akos.fendrik22@gmail.com,tamaskult2@icloud.com,v.szabi520@gmail.com,kasza.szabolcs@gmail.com,zsolt.ruszin@fairconto.hu</textarea>
@@ -206,29 +206,30 @@ function updateTemplate() {
   const dbInput = document.getElementById('dbInput');
 
   if (type === 'tegla') {
-    dbInput.value = `🧱 Teljes oldal frissítve (2026. okt. 26.)
+    dbInput.value = `🧱 Teljes oldal frissítve (2026. dec. 09.)
 
-🔥 Október 19–26-i költségvetési bejelentés és frissítések:
-• 💰 SZJA-csökkentés: 15% → 9% (minimálbérig) | 2027-es költségvetés
-• 👨‍👩‍👧 Családi pótlék: duplázódik | 2027-es költségvetés
+🔥 December 2–9-i gazdasági fejlemények:
+• ⛽ Üzemanyagárak csökkent: benzin 645→595 Ft/l (-7,8%), dízel 715→625 Ft/l (-12,6%)
+• 💰 SZJA-csökkentés: 15% → 9% (minimálbérig) | 2027-es költségvetési javaslat
+• 👨‍👩‍👧 Családi pótlék: duplázódik | 2027-es költségvetés tervezete
 • 👴 Minimumnyugdíj: 28k → 120k Ft | 13. havi, 14. havi megtartva (2027)
-• 🏥 Egészségügy: 500 Mrd Ft pluszforrás, várólisták csökkentésre
-• ⛽ Üzemanyagárak: benzin 647 Ft/l (+8,7%), dízel 716 Ft/l (+16,4%)
-• 📈 Munkanélküliség: 4,3% → 4,7% (augusztus 2026)
+• 💳 Dízeltámogatás: 1 millió jogosult, 20.000 Ft 4 részletben
+• 📊 Élelmiszer: stabil árak, minimális infláció
+• 🏠 Rezsi: stabil szinten marad
 • 🇪🇺 Uniós pénzek: 16,4 Mrd EUR felszabadítása folyamatban
-• 💸 Költségvetési hiány: 8,3% → 4,9%
 
 📊 Index, Pénztárcaindex, Mérleg frissítve`;
     dbInput.placeholder = 'Pl: 2 tégla frissült ma';
   } else if (type === 'penztarca') {
-    dbInput.value = `💰 Pénztárcaindex frissítve (2026. okt. 26.)
+    dbInput.value = `💰 Pénztárcaindex frissítve (2026. dec. 09.)
 
 📊 Árösszehasonlítás: áradás előtti (2026.05.09) vs jelenlegi árak
-• Üzemanyag: benzin 647 Ft/l (+8,7% az áradáshoz képest), dízel 716 Ft/l (+16,4%)
-• Üzemanyag-költség: 200 l/hó kalkuláció = 129.400 Ft/hó (benzin: 200×647)
-• Élelmiszer-tételek: szept.18-i bolti árakon
+• Üzemanyag: benzin 595 Ft/l (-7,8% az áradáshoz képest), dízel 625 Ft/l (-12,6%)
+• Üzemanyag-költség: 200 l/hó kalkuláció = 119.000 Ft/hó (benzin: 200×595)
+• Élelmiszer-tételek: dec.5-9-i bolti árakon
+• Havi megtakarítás: 97.500 Ft/hó (TISZA ígéretek vs jelenlegi árak)
+• Éves megtakarítás: 1.170.000 Ft (családonként eltérő lehet)
 • 2027-es ígéretek: SZJA 9%, családi pótlék 2×, minimumnyugdíj 120k Ft
-• Munkanélküliség: 4,3% (máj.) → 4,7% (aug. 2026)
 
 🔗 teglarol-teglara.hu/penztarca.html`;
     dbInput.placeholder = 'Pénztárcaindex launch üzenet';
