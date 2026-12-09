@@ -1,0 +1,30 @@
+name: Ár-figyelő (ajándéktervező)
+on:
+  schedule:
+    - cron: '30 */4 * * *'        # 4 óránként, mindig ~20 perccel Claude keresése előtt
+  push:
+    paths: ['arfigyelo/arak.enc']  # Claude új találatai → azonnali beolvasztás
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: { group: arfigyelo, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      KARI_KOD: ${{ secrets.KARI_KOD }}
+      ARF_KULCS: ${{ secrets.ARF_KULCS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Új árak beolvasztása a Firebase-be
+        run: node tools/arfigyelo.mjs merge
+      - name: Ötlet-lista exportálása
+        run: node tools/arfigyelo.mjs export
+      - name: Lista mentése a repóba
+        run: |
+          git config user.name "arfigyelo-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add arfigyelo/lista.enc
+          git diff --cached --quiet || (git commit -m "Ár-figyelő: ötlet-lista frissítve" && git push)
