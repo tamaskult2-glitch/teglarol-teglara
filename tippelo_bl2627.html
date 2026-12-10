@@ -1288,6 +1288,59 @@ async function autoFetchTodayResults(){
 }
 
 // Auto-szinkronizálás: összes meccs eredményét ellenőrzi és ESPN-ből letölti a hiányzóakat
+// ÖSSZES meccsnap (huDate) a menetrendből. GYÖKÉROK-JAVÍTÁS: a ROUND_DATES csak a
+// forduló ELSŐ napját tartalmazza (pl. 6. forduló: dec. 8.), a második nap meccsei
+// (dec. 9.) ezért kimaradtak a szinkronból és az automatikus betöltés-lekérdezésből.
+function allMatchDates(){
+  return [...new Set(LEAGUE_MATCHES.filter(m=>!m.isTbd && m.huDate).map(m=>m.huDate))].sort();
+}
+
+// Egy adott nap lezárt (post) ESPN-meccseinek rögzítése — admin-művelet (Firebase-írás).
+async function syncResultsForDate(dateStr){
+  let saved = 0, skipped = 0;
+  const res = await fetch(`${ESPN_CL_SCOREBOARD}?dates=${dateStr.replace(/-/g,"")}`);
+  if(!res.ok) return { saved, skipped };
+  const data = await res.json();
+  for(const ev of data.events || []){
+    const comp = ev.competitions && ev.competitions[0];
+    const state = comp && comp.status && comp.status.type && comp.status.type.state;
+    if(state !== "post") continue;
+    const localMatch = matchEspnEventToLocal(ev, dateStr);
+    if(!localMatch){ skipped++; continue; }
+    if(localMatch.ftHome != null && localMatch.ftAway != null) continue;
+    const home = comp.competitors.find(c=>c.homeAway==="home");
+    const away = comp.competitors.find(c=>c.homeAway==="away");
+    const ftHome = parseInt(home.score, 10), ftAway = parseInt(away.score, 10);
+    if(isNaN(ftHome) || isNaN(ftAway)) continue;
+    if(await adminSaveMatchResult(localMatch.id, { ftHome, ftAway })){
+      Object.assign(localMatch, { ftHome, ftAway });
+      saved++;
+    }
+  }
+  return { saved, skipped };
+}
+
+// Automatikus, ADMIN-oldali szinkron: minden olyan napot lekérdez, ahol van már
+// elkezdődött, de még rögzítetlen eredményű meccs (bármelyik korábbi nap is).
+// Betöltéskor azonnal, utána legfeljebb 5 percenként fut (force=true: azonnal).
+let _pendingSyncBusy = false, _lastPendingSync = 0;
+async function autoSyncPending(force){
+  if(!IS_ADMIN || _pendingSyncBusy) return 0;
+  if(!force && Date.now() - _lastPendingSync < 5*60*1000) return 0;
+  _pendingSyncBusy = true; _lastPendingSync = Date.now();
+  let saved = 0;
+  try{
+    const dates = [...new Set(LEAGUE_MATCHES
+      .filter(m=>!m.isTbd && m.ftHome==null && isKickoffPassed(m.huDate, m.huTime))
+      .map(m=>m.huDate))];
+    for(const d of dates){
+      try{ saved += (await syncResultsForDate(d)).saved; }catch(e){ console.warn("Szinkron hiba:", d, e); }
+    }
+  } finally { _pendingSyncBusy = false; }
+  if(saved > 0){ renderAll(); showToastBL(`✅ ${saved} új eredmény rögzítve`); }
+  return saved;
+}
+
 async function autoSyncAllResults(){
   const msg = document.getElementById("espnFetchMsg");
   if(msg){ msg.textContent = "⏳ Összes meccs szinkronizálása…"; msg.style.color = "var(--bl-grey)"; }
@@ -1297,8 +1350,7 @@ async function autoSyncAllResults(){
 
   try{
     // Végigmegyünk az összes forduló-dátumon
-    for(const roundNum in ROUND_DATES){
-      const dateStr = ROUND_DATES[roundNum];
+    for(const dateStr of allMatchDates().filter(d=>d<=getBudapestToday())){
       const dateFormatted = dateStr.replace(/-/g, ""); // 2026-10-13 → 20261013
 
       try{
@@ -1826,7 +1878,7 @@ async function autoRefreshTick(){
   const btn = document.getElementById("navFabRefresh");
   if(btn) btn.classList.add("spin");
   const t0 = Date.now();
-  try{ await refreshLiveScores(); }
+  try{ await refreshLiveScores(); if(IS_ADMIN) autoSyncPending(); }
   finally{
     // legalább ~0,8 mp-ig látszódjon a forgás, hogy a gyors válasz se tűnjön el
     setTimeout(()=>{ if(btn) btn.classList.remove("spin"); }, Math.max(0, 800-(Date.now()-t0)));
@@ -2224,12 +2276,7 @@ async function initAuth(){
 
   // Automatikus ESPN eredmény-lekérés oldal betöltéskor
   setTimeout(() => {
-    const today = getBudapestToday();
-    const roundDates = Object.values(ROUND_DATES);
-    if(roundDates.includes(today)){
-      console.log("🤖 Automatikus ESPN fetch indítása mai nap miatt:", today);
-      autoFetchTodayResults();
-    }
+    if(IS_ADMIN) autoSyncPending(true); // minden nap, nem csak a forduló első napja
   }, 500);
 }
 
@@ -3593,7 +3640,7 @@ function renderAdminPanel(){
     inviteLoadRequests();
     if(!_espnAutoFetchedOnce){
       _espnAutoFetchedOnce = true;
-      autoFetchTodayResults();
+      autoSyncPending(true);
     }
   }
   const container = document.getElementById("adminMatchList");
@@ -3725,7 +3772,7 @@ async function manualRefresh(){
   if(!btn || btn.classList.contains("spin")) return;
   btn.classList.add("spin");
   try{
-    if(IS_ADMIN) await autoFetchTodayResults();
+    if(IS_ADMIN) await autoSyncPending(true);
     await refreshLiveScores();
     renderAll();
     showToastBL("🔄 Frissítve");
