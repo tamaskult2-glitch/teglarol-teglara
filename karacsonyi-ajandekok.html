@@ -337,6 +337,7 @@
   .eday-img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;display:block}
   .eday-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 12px 12px}
   .chk{border-radius:999px;padding:6px 12px;font-size:.85rem;border:1px solid var(--line);background:#fff}
+  .paychips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.paychips .chk{min-height:38px}
   .chk.on{background:#dcefe4;border-color:#9bc9ad;color:var(--green);font-weight:600}
   .eday-f .sp{flex:1}
   .elf-jump{position:sticky;top:0;z-index:5}
@@ -1269,6 +1270,15 @@
     const {id,...rest}=g, paid={...(g.paid||{})}; paid[k]={...(paid[k]||{}),...patch,at:Date.now()};
     write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,paid})}),{btn});
   }
+  // Kártyán: ki küldte már meg a részét a vevőnek – ugyanaz az adat (g.paid), mint az Elszámolásban
+  function payChips(p,g){
+    if(!g.buyer||!COMMITTED.has(g.status)||!(+g.price>0)||isArchive()) return '';
+    const L=giversOf(g); if(!L.length||L.some(n=>/^közös$/i.test(n))) return '';
+    const b=g.buyer.toLowerCase(), share=+g.price/L.length, paid=g.paid||{};
+    const D=L.filter(n=>n.toLowerCase()!==b); if(!D.length) return '';
+    return `<div class="paychips">${D.map(n=>{ const k=n.toLowerCase(), on=!!(paid[k]||{}).done;
+      return `<button type="button" class="chk ${on?'on':''}" data-act="settlePaid" data-p="${p.id}" data-g="${g.id}" data-k="${esc(k)}" title="${on?'Megjött – koppints a visszavonáshoz':'Koppints, ha megjött a pénz'}">${on?'✅':'⏳'} ${esc(n)} ${fmt(share)}${on?' megjött':''}</button>`; }).join('')}</div>`;
+  }
   function renderSettle(){
     const debt=new Map(), bal=new Map(), add=(m,k,v)=>m.set(k,(m.get(k)||0)+v);
     let noBuyer=0, kozos=0, used=0;
@@ -1396,6 +1406,7 @@
             <div class="price">${g.price!==''&&g.price!=null?fmt(g.price):'<span style="color:var(--muted);font-weight:400">ár nincs megadva</span>'}</div>
             <div class="giver">🎅 ${giverOf(g)?esc(giversOf(g).join(', ')):'<i>ajándékozó nincs megadva</i>'}${shopOf(g)?` · 🏪 ${esc(shopOf(g))}`:''}</div>
             ${g.buyer?`<div class="giver">💳 Vette: <b>${esc(g.buyer)}</b>${giversOf(g).length>1&&+g.price>0?` · fejenként ${fmt(+g.price/giversOf(g).length)} (${giversOf(g).length} fő)`:''}</div>`:''}
+            ${payChips(p,g)}
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
             ${g.invoice?`<a class="inv" href="${esc(invUrl(g.invoice))}" target="_blank" rel="noopener noreferrer" title="${esc(g.invoice)}">🧾 Számla megnyitása</a>`:''}
             ${g.status==='otlet'||(g.bestPrice!=null&&g.bestPrice!=='')||g.autoPrice?bestHtml(p.id,g):''}
