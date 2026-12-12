@@ -193,6 +193,7 @@
   /* Kártya alja: állapot balra · szerkesztés középen · törlés mindig a jobb szélen */
   .gift .row{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;margin-top:auto;padding-top:8px}
   .gift .row .status{grid-column:1 / -1;justify-self:stretch;justify-content:center}
+  .gift .row .arrived{grid-column:1 / -1;min-height:44px;border-radius:12px;border:2px solid var(--green);background:#eaf5ee;color:var(--green);font-weight:700;font-size:.95rem}
   .gift .row .edit-btn{grid-column:2}.gift .row .del-btn{grid-column:3}
   .gift .row .edit-btn{justify-self:center}
   .gift .row .del-btn{justify-self:end}
@@ -1400,6 +1401,7 @@
             ${g.status==='otlet'||(g.bestPrice!=null&&g.bestPrice!=='')||g.autoPrice?bestHtml(p.id,g):''}
             ${g.note?`<div class="note">${esc(g.note)}</div>`:''}
             <div class="row">
+              ${g.status==='megrendelve'&&!isArchive()?`<button class="arrived no-archive" data-act="arrived" data-p="${p.id}" data-g="${g.id}" title="A rendelés megérkezett → Megvéve">📦 Megjött ✅</button>`:''}
               <button class="status s-${st.id}" ${isArchive()?'disabled style="cursor:default"':`data-act="cycle"`} data-p="${p.id}" data-g="${g.id}" title="Koppints a következő állapotért">${STICO(st)}</button>
               <button class="edit-btn no-archive" data-act="editGift" data-p="${p.id}" data-g="${g.id}" title="Szerkesztés" aria-label="Szerkesztés">✎</button>
               <button class="ghost del-btn no-archive" data-act="delGift" data-p="${p.id}" data-g="${g.id}" title="Törlés" aria-label="Törlés">🗑</button>
@@ -1748,6 +1750,9 @@
         if(confirm(`Törlöd: „${g.title}”?`)) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:null})); break; }
       case 'delPerson':
         if(confirm(`Törlöd ${p.name} személyt, ${p.gifts.length} ajándékát (minden évből) és ${(p.ideas||[]).length} ötletét?`)) write(()=>fbPatch('/persons',{[pid]:null})); break;
+      case 'arrived': { const g=p.gifts.find(x=>x.id===gid); if(!g||g.status!=='megrendelve') break;   // csak Megrendelve → Megvéve, dupla koppintás nem léptet tovább
+        const {id,...rest}=g;
+        write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,status:'megveve',arrivedAt:Date.now()})}),{btn:b}).then(ok=>{ if(ok) toast(`✔ Megjött: ${g.title}`); }); break; }
       case 'cycle': { const g=p.gifts.find(x=>x.id===gid), k=STATUSES.findIndex(s=>s.id===g.status);
         const {id,...rest}=g;
         write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,status:STATUSES[(k+1)%STATUSES.length].id})}),{btn:b}); break; }
