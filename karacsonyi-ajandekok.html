@@ -337,6 +337,7 @@
   .eday-img{width:100%;max-height:260px;object-fit:cover;border-radius:10px;display:block}
   .eday-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 12px 12px}
   .chk{border-radius:999px;padding:6px 12px;font-size:.85rem;border:1px solid var(--line);background:#fff}
+  .chk.nobuyer{margin:6px 0 2px;border-color:#e0b36a;background:#fff6e5;color:#8a5a12;min-height:38px}
   .paychips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.paychips .chk{min-height:38px}
   .chk.on{background:#dcefe4;border-color:#9bc9ad;color:var(--green);font-weight:600}
   .eday-f .sp{flex:1}
@@ -1217,7 +1218,10 @@
     fShop.value=[...fShop.options].some(o=>o.value===cur)?cur:'';
     $('#shopList').innerHTML=sv.map(n=>`<option value="${esc(n)}">`).join('');
   }
-  const inScope=g=>yearMatch(g)&&giverMatch(g)&&shopMatch(g);
+  // „Nincs megadva, ki vette meg” – ugyanaz a feltétel, mint az Elszámolás figyelmeztetésénél (egy helyen definiálva)
+  const needsBuyer=g=>COMMITTED.has(g.status)&&+g.price>0&&!g.buyer&&giversOf(g).length>1;
+  let onlyNoBuyer=false;
+  const inScope=g=>yearMatch(g)&&giverMatch(g)&&shopMatch(g)&&(!onlyNoBuyer||needsBuyer(g));
   function totals(p){
     const gs=p.gifts.filter(inScope);
     const planned=gs.reduce((a,g)=>a+(+g.price||0),0);
@@ -1333,7 +1337,8 @@
       ${sel.length?'<h4 style="margin-top:14px">Összesítve</h4>':''}
       ${tr.length?tr.map(t=>`<div class="tr">👤 <b>${esc(disp.get(t.from))}</b><span class="arr">→ fizet →</span><b>${esc(disp.get(t.to))}</b><span class="amt">${fmt(t.v)}</span></div>`).join(''):'<div class="tr">✔ Nincs kiegyenlítendő tartozás.</div>'}
       ${bal.size?`<div class="bal">${[...bal.entries()].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div>${esc(disp.get(k))}<b class="${v>0.5?'pos':v<-0.5?'neg':''}">${v>0.5?'+':''}${fmt(v)}</b>${v>0.5?'jár neki':v<-0.5?'fizetnie kell':'rendezve'}</div>`).join('')}</div>`:''}
-      ${noBuyer?`<div class="warn">⚠ ${noBuyer} megvett, több ajándékozós ajándéknál nincs megadva, ki vette meg – ezek nem szerepelnek az elszámolásban.</div>`:''}
+      ${noBuyer?`<div class="warn">⚠ ${noBuyer} megvett, több ajándékozós ajándéknál nincs megadva, ki vette meg – ezek nem szerepelnek az elszámolásban.
+        <button type="button" class="chk" data-act="showNoBuyer" style="margin-top:6px">🔎 Mutasd ezeket</button></div>`:''}
       ${kozos?`<div class="warn">⚠ ${kozos} ajándéknál „Közös” az ajándékozó – írd át konkrét nevekre (pl. „Tamás, Zsófi”), hogy elszámolható legyen.</div>`:''}
     </div>`;
   }
@@ -1392,11 +1397,13 @@
     document.querySelectorAll('.filter-note').forEach(x=>x.remove());
     const pSel=fPerson.value&&findP(fPerson.value);
     if(isArchive()) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">📜 <b>${selYear()}</b> archív év – csak megtekintés. <a href="#" data-act="toCurrentYear">Vissza az ideihez</a></div>`);
+    if(onlyNoBuyer) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note" style="color:var(--red)">🔎 Csak azok, ahol nincs megadva, ki vette meg · <a href="#" data-act="clearNoBuyer">szűrés kikapcsolása</a></div>`);
     if(gSel||pSel) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">Szűrés: ${pSel?`<b>${esc(pSel.name)}</b> kapja`:''}${pSel&&gSel?' · ':''}${gSel?`<b>${esc(gName)}</b> adja`:''} · <a href="#" data-act="clearFilters">szűrők törlése</a></div>`);
     $('#persons').innerHTML=V.map(p=>{
       const idx=persons.indexOf(p), canMove=!fPerson.value;
       const t=totals(p), isOver=t.budget&&t.planned>t.budget;
       const gifts=p.gifts.filter(g=>(!filter||g.status===filter)&&inScope(g));
+      if(onlyNoBuyer&&!gifts.length) return '';
       const gh=gifts.length?gifts.map(g=>{
         const IL=imgsOf(g), img=IL[0]||'', link=safeUrl(g.link), st=STATUSES.find(s=>s.id===g.status)||STATUSES[0];
         return `<div class="gift">
@@ -1407,6 +1414,7 @@
             <div class="giver">🎅 ${giverOf(g)?esc(giversOf(g).join(', ')):'<i>ajándékozó nincs megadva</i>'}${shopOf(g)?` · 🏪 ${esc(shopOf(g))}`:''}</div>
             ${g.buyer?`<div class="giver">💳 Vette: <b>${esc(g.buyer)}</b>${giversOf(g).length>1&&+g.price>0?` · fejenként ${fmt(+g.price/giversOf(g).length)} (${giversOf(g).length} fő)`:''}</div>`:''}
             ${payChips(p,g)}
+            ${needsBuyer(g)&&!isArchive()?`<button type="button" class="chk nobuyer" data-act="editGift" data-p="${p.id}" data-g="${g.id}">⚠ Ki vette meg? – add meg</button>`:''}
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
             ${g.invoice?`<a class="inv" href="${esc(invUrl(g.invoice))}" target="_blank" rel="noopener noreferrer" title="${esc(g.invoice)}">🧾 Számla megnyitása</a>`:''}
             ${g.status==='otlet'||(g.bestPrice!=null&&g.bestPrice!=='')||g.autoPrice?bestHtml(p.id,g):''}
@@ -1738,7 +1746,9 @@
       case 'openSheet': openSheet(); break;
       case 'closeSheet': sheet.close(); break;
       case 'toTop': window.scrollTo({top:0,behavior:'smooth'}); break;
-      case 'clearFilters': e.preventDefault(); fShop.value=''; fGiver.value=''; fPerson.value=''; fStatus.value=''; fYear.value=String(CUR_YEAR); render(); break;
+      case 'showNoBuyer': onlyNoBuyer=true; fShop.value=''; fGiver.value=''; fPerson.value=''; fStatus.value=''; render(); $('#persons').scrollIntoView({behavior:'smooth',block:'start'}); break;
+      case 'clearNoBuyer': e.preventDefault(); onlyNoBuyer=false; render(); break;
+      case 'clearFilters': e.preventDefault(); onlyNoBuyer=false; fShop.value=''; fGiver.value=''; fPerson.value=''; fStatus.value=''; fYear.value=String(CUR_YEAR); render(); break;
       case 'logout': if(confirm('Kilépsz? Ezen az eszközön újra meg kell adni a kódot.')) logout(); break;
       case 'addPerson': openPerson(); break;
       case 'editPerson': openPerson(pid); break;
