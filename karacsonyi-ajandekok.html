@@ -49,6 +49,15 @@
   .flt{display:flex;flex-direction:column;gap:3px;margin:0}
   .flt span{font-size:.68rem;color:#efe3c8;font-weight:600;text-transform:uppercase;letter-spacing:.4px;padding-left:2px}
   .flt select{width:100%;min-width:0}
+  .msel{text-align:left;font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 26px 8px 10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23777'/%3E%3C/svg%3E") no-repeat right 10px center;color:var(--ink);width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .msel.on{border-color:var(--gold);background-color:#fff6df;font-weight:600;box-shadow:0 0 0 2px rgba(201,151,43,.35)}
+  .msel-dlg{width:min(420px,92vw);max-height:80vh;border:none;border-radius:16px;padding:16px;display:none;flex-direction:column}
+  .msel-dlg[open]{display:flex}.msel-dlg h3{margin:0 0 2px}.msel-hint{font-size:.8rem;color:var(--muted);margin-bottom:8px}
+  .msel-list{overflow:auto;display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+  .msel-list label{display:flex;align-items:center;gap:10px;padding:10px 6px;border-radius:10px;font-size:1rem;cursor:pointer}
+  .msel-list label:has(input:checked){background:#fff6df}
+  .msel-list input{width:22px;height:22px;flex:none;accent-color:var(--green)}
+  .msel-act{display:flex;gap:8px;justify-content:space-between}.msel-act button{min-height:44px;padding:0 14px}
   .flt select.on{border-color:var(--gold);background:#fff6df;font-weight:600;box-shadow:0 0 0 2px rgba(201,151,43,.35)}
   .tree-col{grid-area:tree;grid-row:3 / span 2;align-self:end;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;width:100%}
   .advent{grid-area:adv;align-self:end;justify-self:center;position:relative;z-index:2;width:min(210px,92%);text-align:center;filter:sepia(.15) saturate(.9)}
@@ -444,9 +453,9 @@
       <div id="filtersHome" style="display:contents">
       <div class="filters">
         <label class="flt"><span>📅 Év</span><select id="filterYear"></select></label>
-        <label class="flt"><span>🎁 Ki kapja</span><select id="filterPerson"><option value="">Mindenki</option></select></label>
+        <div class="flt"><span>🎁 Ki kapja</span><button type="button" class="msel" id="filterPerson" data-title="🎁 Ki kapja?">Mindenki</button></div>
         <label class="flt"><span>📦 Állapot</span><select id="filterStatus"><option value="">Minden állapot</option></select></label>
-        <label class="flt"><span>🎅 Ki adja</span><select id="filterGiver"><option value="">Mindenki</option></select></label>
+        <div class="flt"><span>🎅 Ki adja</span><button type="button" class="msel" id="filterGiver" data-title="🎅 Ki adja?">Mindenki</button></div>
         <label class="flt"><span>🏪 Bolt</span><select id="filterShop"><option value="">Minden bolt</option></select></label>
       </div>
       </div>
@@ -917,6 +926,13 @@
   <div class="lb-cnt" id="lbCnt"></div>
 </div>
 
+<dialog id="mselDlg" class="msel-dlg">
+  <h3 id="mselTitle"></h3>
+  <div class="msel-hint">Többet is kijelölhetsz – a lista azonnal szűr.</div>
+  <div id="mselList" class="msel-list"></div>
+  <div class="msel-act"><button type="button" data-act="mselAll">Mindenki (szűrés ki)</button><button type="button" class="primary" data-act="mselDone">Kész</button></div>
+</dialog>
+
 <div id="toast"></div>
 
 <script>
@@ -1156,16 +1172,30 @@
     $('#giftStatus').insertAdjacentHTML('beforeend',`<option value="${s.id}">${s.ico} ${s.label}</option>`);
   });
   fStatus.onchange=render;
-  const fGiver=$('#filterGiver');
-  fGiver.onchange=render;
-  const fPerson=$('#filterPerson');
-  fPerson.onchange=render;
-  const vis=()=>fPerson.value?persons.filter(p=>p.id===fPerson.value):persons;
-  function syncPersonUi(){
-    const cur=fPerson.value;
-    fPerson.innerHTML='<option value="">Mindenki</option>'+persons.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    fPerson.value=persons.some(p=>p.id===cur)?cur:'';   // törölt személy → szűrő automatikusan visszaáll
+  // Többes kijelölésű szűrő. .value: '' ha nincs szűrés (régi kód kompatibilis igaz/hamis vizsgálata), egyébként a kijelöltek
+  function MSel(el,allLabel){
+    const o={el,sel:new Set(),opts:[],classList:el.classList,onchange:null,
+      get value(){ return [...o.sel].join('|'); },
+      set value(v){ o.sel=new Set(v?[v]:[]); o.paint(); },
+      has(v){ v=String(v).toLowerCase(); return [...o.sel].some(x=>x.toLowerCase()===v); },
+      toggle(v){ const k=[...o.sel].find(x=>x.toLowerCase()===String(v).toLowerCase()); if(k!==undefined) o.sel.delete(k); else o.sel.add(v); o.paint(); },
+      only(){ return o.sel.size===1?[...o.sel][0]:''; },
+      labels(){ return o.opts.filter(x=>o.sel.has(x.v)).map(x=>x.t); },
+      setOptions(L){ o.opts=L; o.sel=new Set([...o.sel].filter(v=>L.some(x=>x.v===v)));  // törölt elem → automatikusan kikerül a szűrőből
+        o.paint(); },
+      paint(){ const L=o.labels(); el.textContent=!L.length?allLabel:L.length<=2?L.join(', '):`${L.length} kijelölve`; el.title=L.join(', ')||allLabel; }};
+    el.addEventListener('click',()=>openMsel(o)); return o;
   }
+  let mselCur=null;
+  function openMsel(o){ mselCur=o; $('#mselTitle').textContent=o.el.dataset.title||'';
+    $('#mselList').innerHTML=o.opts.map((x,i)=>`<label><input type="checkbox" data-i="${i}" ${o.sel.has(x.v)?'checked':''}> ${esc(x.t)}</label>`).join('')||'<i>Nincs választható elem.</i>';
+    $('#mselDlg').showModal(); }
+  $('#mselList').addEventListener('change',e=>{ const o=mselCur, x=o&&o.opts[+e.target.dataset.i]; if(!x) return;
+    e.target.checked?o.sel.add(x.v):o.sel.delete(x.v); o.paint(); render(); });
+  const fGiver=MSel($('#filterGiver'),'Mindenki');
+  const fPerson=MSel($('#filterPerson'),'Mindenki');
+  const vis=()=>fPerson.sel.size?persons.filter(p=>fPerson.sel.has(p.id)):persons;
+  function syncPersonUi(){ fPerson.setOptions(persons.map(p=>({v:p.id,t:p.name}))); }
   const NONE='__none';
   // Karácsonyi szezon éve: jan. 1–6. még az előző karácsonyhoz tartozik.
   const seasonYear=d=>(d.getMonth()===0&&d.getDate()<=6)?d.getFullYear()-1:d.getFullYear();
@@ -1195,11 +1225,10 @@
   }
   const canonOne=n=>{ n=n.trim().replace(/\s+/g,' '); return allGivers().find(x=>x.toLowerCase()===n.toLowerCase())||n; };
   const canonGiver=v=>splitNames(v).map(canonOne).filter((n,i,a)=>a.findIndex(x=>x.toLowerCase()===n.toLowerCase())===i).join(', ');
-  const giverMatch=g=>{ const v=fGiver.value; if(!v) return true; const L=giversOf(g); return v===NONE?!L.length:L.some(n=>n.toLowerCase()===v.toLowerCase()); };
+  const giverMatch=g=>{ if(!fGiver.sel.size) return true; const L=giversOf(g); return (fGiver.sel.has(NONE)&&!L.length)||L.some(n=>fGiver.has(n)); };
   function syncGiverUi(){
-    const gv=allGivers(), cur=fGiver.value, hasNone=persons.some(p=>p.gifts.some(g=>!giverOf(g)));
-    fGiver.innerHTML='<option value="">Mindenki</option>'+gv.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+(hasNone?`<option value="${NONE}">(nincs megadva)</option>`:'');
-    fGiver.value=[...fGiver.options].some(o=>o.value===cur)?cur:'';
+    const gv=allGivers(), hasNone=persons.some(p=>p.gifts.some(g=>!giverOf(g)));
+    fGiver.setOptions(gv.map(n=>({v:n,t:n})).concat(hasNone?[{v:NONE,t:'(nincs megadva)'}]:[]));
     $('#giverList').innerHTML=gv.map(n=>`<option value="${esc(n)}">`).join('');
   }
 
@@ -1260,7 +1289,7 @@
     const order=allGivers(); const colOf=n=>{ const i=order.findIndex(x=>x.toLowerCase()===String(n).toLowerCase()); return i<0?'#b5ad9f':GCOL[i%GCOL.length]; };
     $('#giverShare').innerHTML=rows.length?`<div class="gshare">
       <div class="gbar">${rows.map(r=>`<span style="width:${tot?r.planned/tot*100:0}%;background:${r.key===NONE?'#c9c7bf':colOf(r.name)}" title="${esc(r.name)}: ${fmt(r.planned)}"></span>`).join('')}</div>
-      <div class="glg">${rows.map(r=>`<button type="button" class="${fGiver.value&&fGiver.value.toLowerCase()===String(r.key).toLowerCase()?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
+      <div class="glg">${rows.map(r=>`<button type="button" class="${fGiver.has(r.key)?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
         <i style="background:${r.key===NONE?'#c9c7bf':colOf(r.name)}"></i>${esc(r.name)} <b>${fmt(r.planned)}</b><small>· ${tot?Math.round(r.planned/tot*100):0}% · 💳 ${fmt(r.committed)}</small></button>`).join('')}</div></div>`:'';
   }
   // Elszámolás: megvett (Megrendelve és tovább) ajándékok ára egyenlően az ajándékozók között → ki mennyit fizet a vevőnek.
@@ -1348,7 +1377,7 @@
     if(!rows.length){ $('#giverTable').innerHTML='<tbody><tr><td class="empty">Még nincs ajándék.</td></tr></tbody>'; return; }
     $('#giverTable').innerHTML=`
       <thead><tr><th>Ajándékozó</th><th class="num">Ajándék</th><th class="num">Kész</th><th class="num">Tervezett</th><th class="num">Elköltve</th><th class="num">Arány</th><th>Kinek</th></tr></thead>
-      <tbody>${rows.map(r=>`<tr class="click ${fGiver.value.toLowerCase()===String(r.key).toLowerCase()?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
+      <tbody>${rows.map(r=>`<tr class="click ${fGiver.has(r.key)?'sel':''}" data-act="pickGiver" data-v="${esc(r.key)}" title="Szűrés erre az ajándékozóra">
         <td><b>${esc(r.name)}</b></td><td class="num">${r.count}</td><td class="num">${r.done}/${r.count}</td>
         <td class="num">${fmt(r.planned)}</td><td class="num">${fmt(r.committed)}</td>
         <td class="num">${tot?Math.round(r.planned/tot*100):0}%</td>
@@ -1393,14 +1422,14 @@
     }
 
     const filter=fStatus.value;
-    const gSel=fGiver.value, gName=gSel===NONE?'(nincs megadva)':gSel;
+    const gSel=fGiver.value, gName=fGiver.labels().join(', ');
     document.querySelectorAll('.filter-note').forEach(x=>x.remove());
-    const pSel=fPerson.value&&findP(fPerson.value);
+    const pSel=fPerson.sel.size?{name:fPerson.labels().join(', ')}:null;
     if(isArchive()) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">📜 <b>${selYear()}</b> archív év – csak megtekintés. <a href="#" data-act="toCurrentYear">Vissza az ideihez</a></div>`);
     if(onlyNoBuyer) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note" style="color:var(--red)">🔎 Csak azok, ahol nincs megadva, ki vette meg · <a href="#" data-act="clearNoBuyer">szűrés kikapcsolása</a></div>`);
     if(gSel||pSel) $('#stats').insertAdjacentHTML('beforebegin',`<div class="filter-note">Szűrés: ${pSel?`<b>${esc(pSel.name)}</b> kapja`:''}${pSel&&gSel?' · ':''}${gSel?`<b>${esc(gName)}</b> adja`:''} · <a href="#" data-act="clearFilters">szűrők törlése</a></div>`);
     $('#persons').innerHTML=V.map(p=>{
-      const idx=persons.indexOf(p), canMove=!fPerson.value;
+      const idx=persons.indexOf(p), canMove=!fPerson.sel.size;
       const t=totals(p), isOver=t.budget&&t.planned>t.budget;
       const gifts=p.gifts.filter(g=>(!filter||g.status===filter)&&inScope(g));
       if(onlyNoBuyer&&!gifts.length) return '';
@@ -1604,22 +1633,22 @@
     // Fotóból indítva kötelező kiválasztani; alapértelmezés a „Ki kapja” szűrő.
     $('#giftPersonField').hidden=false;
     $('#giftPerson').innerHTML=(pid?'':'<option value="">– válaszd ki –</option>')+persons.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-    $('#giftPerson').value=pid||fPerson.value||'';
+    $('#giftPerson').value=pid||fPerson.only()||'';
     $('#giftDlgTitle').textContent=!pid?'📷 Új ajándék fotóból':(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
     if(photo){
       f.status.value='otlet'; setImgs([photo]);
-      if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value;
+      if(fGiver.sel.size&&!fGiver.sel.has(NONE)) f.giver.value=fGiver.labels().join(', ');
     }else if(fromIdea){
       const x=findP(pid).ideas.find(i=>i.id===fromIdea);
       f.title.value=x.text||''; f.link.value=x.link||''; f.note.value=x.note||''; f.status.value='otlet';
       setImgs(x.image?[x.image]:[]);
-      if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value;
+      if(fGiver.sel.size&&!fGiver.sel.has(NONE)) f.giver.value=fGiver.labels().join(', ');
     }else if(gid){
       const g=findP(pid).gifts.find(x=>x.id===gid);
       f.title.value=g.title||''; f.price.value=g.price===''||g.price==null?'':g.price; f.status.value=g.status||'otlet';
       f.link.value=g.link||''; f.note.value=g.note||''; f.shop.value=g.shop||''; f.giver.value=g.giver||''; f.invoice.value=g.invoice||''; f.buyer.value=g.buyer||'';
       setImgs(imgsOf(g));
-    }else{ f.status.value='otlet'; if(fGiver.value&&fGiver.value!==NONE) f.giver.value=fGiver.value; }
+    }else{ f.status.value='otlet'; if(fGiver.sel.size&&!fGiver.sel.has(NONE)) f.giver.value=fGiver.labels().join(', '); }
     updateHistory();
     $('#giftDlg').showModal(); (!pid&&!$('#giftPerson').value?$('#giftPerson'):f.title).focus();
   }
@@ -1717,7 +1746,9 @@
       case 'settlePaid': { const g=findP(pid)?.gifts.find(x=>x.id===gid), k=b.dataset.k, cur=!!((g?.paid||{})[k]||{}).done;
         saveSettle(pid,gid,k,{done:!cur},b); break; }
       case 'jumpPerson': document.getElementById('p-'+pid)?.scrollIntoView({behavior:'smooth',block:'start'}); break;
-      case 'pickGiver': { const v=b.dataset.v; fGiver.value=fGiver.value.toLowerCase()===v.toLowerCase()?'':v; render(); break; }
+      case 'pickGiver': { fGiver.toggle(b.dataset.v); render(); break; }   // több ajándékozó is kijelölhető
+      case 'mselDone': $('#mselDlg').close(); break;
+      case 'mselAll': if(mselCur){ mselCur.sel.clear(); mselCur.paint(); render(); } $('#mselDlg').close(); break;
       case 'tab': setTab(b.dataset.t,true); window.scrollTo({top:0}); break;
       case 'editElf': openElf(b.dataset.k); break;
       case 'elfFlag': toggleElf(b.dataset.k,b.dataset.f,b); break;
@@ -1834,9 +1865,9 @@
   function filterText(){
     const parts=[];
     if(isArchive()) parts.push(selYear()+' (archív)');
-    const pp=fPerson.value&&findP(fPerson.value); if(pp) parts.push('Kapja: '+pp.name);
+    if(fPerson.sel.size) parts.push('Kapja: '+fPerson.labels().join(', '));
     if(fStatus.value) parts.push('Állapot: '+STATUSES.find(s=>s.id===fStatus.value).label);
-    if(fGiver.value) parts.push('Adja: '+(fGiver.value===NONE?'(nincs megadva)':fGiver.value));
+    if(fGiver.sel.size) parts.push('Adja: '+fGiver.labels().join(', '));
     if(fShop.value) parts.push('Bolt: '+(fShop.value===NONE?'(nincs megadva)':fShop.value));
     return parts.length?parts.join(' · '):'Teljes lista';
   }
@@ -1984,8 +2015,8 @@
     const old=btn.textContent; btn.disabled=true; btn.textContent='⏳ PDF…';
     try{
       const pages=await buildPages(); const blob=await pagesToPdf(pages);
-      const pp=fPerson.value&&findP(fPerson.value);
-      const name=['karacsonyi-ajandekok',pp&&slug(pp.name),fStatus.value,fGiver.value&&fGiver.value!==NONE&&'ado-'+slug(fGiver.value),new Date().toISOString().slice(0,10)].filter(Boolean).join('-')+'.pdf';
+      const pn=fPerson.labels(), gn=fGiver.labels().filter(x=>x!=='(nincs megadva)');
+      const name=['karacsonyi-ajandekok',pn.length===1&&slug(pn[0]),fStatus.value,gn.length===1&&'ado-'+slug(gn[0]),new Date().toISOString().slice(0,10)].filter(Boolean).join('-')+'.pdf';
       if(pdfUrl) URL.revokeObjectURL(pdfUrl);
       pdfFile=new File([blob],name,{type:'application/pdf'}); pdfUrl=URL.createObjectURL(pdfFile);
       $('#pdfInfo').textContent=`${pages.length} oldal · ${Math.max(1,Math.round(blob.size/1024))} KB · ${filterText()}`;
