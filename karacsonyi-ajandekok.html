@@ -347,6 +347,10 @@
   .eday-f{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 12px 12px}
   .chk{border-radius:999px;padding:6px 12px;font-size:.85rem;border:1px solid var(--line);background:#fff}
   .chk.nobuyer{margin:6px 0 2px;border-color:#e0b36a;background:#fff6e5;color:#8a5a12;min-height:38px}
+  .pchips{display:flex;flex-wrap:wrap;gap:6px}
+  .pchips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:.92rem}
+  .pchips button.on{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  .grp-line{font-size:.82rem;color:#7a4a9a;margin-top:2px}
   .paychips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.paychips .chk{min-height:38px}
   .chk.on{background:#dcefe4;border-color:#9bc9ad;color:var(--green);font-weight:600}
   .eday-f .sp{flex:1}
@@ -770,7 +774,8 @@
 <dialog id="giftDlg">
   <form class="dlg" id="giftForm">
     <h3 id="giftDlgTitle">Új ajándék</h3>
-    <div class="field" id="giftPersonField" hidden><label>Kinek *</label><select name="person" id="giftPerson"></select></div>
+    <div class="field" id="giftPersonField" hidden><label>Kinek * <span class="muted" style="font-weight:400">– több is jelölhető (közös ajándék)</span></label>
+      <div class="pchips" id="giftPersons"></div><div class="hint" id="giftShareHint" hidden></div></div>
     <div class="field"><label>Megnevezés *</label><input name="title" maxlength="120"><div class="history" id="giftHistory" hidden></div></div>
     <div class="grid2">
       <div class="field"><label>Ár (Ft)</label><input name="price" type="text" inputmode="numeric"></div>
@@ -1261,8 +1266,18 @@
     fShop.value=[...fShop.options].some(o=>o.value===cur)?cur:'';
     $('#shopList').innerHTML=sv.map(n=>`<option value="${esc(n)}">`).join('');
   }
+  // ===== Közös ajándék több megajándékozottnak =====
+  // Tárolás: minden megajándékozottnál AZONOS másolat (ugyanaz a titkosított érték), price = fejenkénti rész,
+  // group = {id, m:[[pid,gid],...], total}. Minden írás mindegyik másolatra megy egy atomikus kérésben → nem csúszhatnak szét.
+  const grpLive=g=>g&&g.group&&Array.isArray(g.group.m)?g.group.m.filter(([pp,gg])=>{ const x=findP(pp); return x&&x.gifts.some(y=>y.id===gg); }):null;
+  const isGrp=g=>{ const L=grpLive(g); return !!(L&&L.length>1); };
+  const isGrpPrimary=(pid,g)=>{ const L=grpLive(g); return !L||!L.length||(L[0][0]===pid&&L[0][1]===g.id); };
+  const fullPrice=g=>isGrp(g)&&+g.group.total>=0&&g.group.total!==''?+g.group.total:+g.price;
+  function gPaths(pid,gid,g,val){ const L=grpLive(g); const m=L&&L.length?L:[[pid,gid]]; const o={}; m.forEach(([pp,gg])=>o[`${pp}/gifts/${gg}`]=val); return o; }
+  async function gWrite(pid,gid,patch,opts){ const g=findP(pid)?.gifts.find(x=>x.id===gid); if(!g) return false; const {id,...rest}=g;
+    return write(async()=>fbPatch('/persons',gPaths(pid,gid,g,await enc({...rest,...patch}))),opts||{}); }
   // „Nincs megadva, ki vette meg” – ugyanaz a feltétel, mint az Elszámolás figyelmeztetésénél (egy helyen definiálva)
-  const needsBuyer=g=>COMMITTED.has(g.status)&&+g.price>0&&!g.buyer&&giversOf(g).length>1;
+  const needsBuyer=g=>COMMITTED.has(g.status)&&+g.price>0&&!g.buyer&&giversOf(g).length>1;   // (közösnél minden másolaton jelez – mindegyiken javítható)
   let onlyNoBuyer=false;
   const inScope=g=>yearMatch(g)&&giverMatch(g)&&shopMatch(g)&&(!onlyNoBuyer||needsBuyer(g));
   function totals(p){
@@ -1315,13 +1330,13 @@
   function saveSettle(pid,gid,k,patch,btn){
     const p=findP(pid), g=p&&p.gifts.find(x=>x.id===gid); if(!g) return;
     const {id,...rest}=g, paid={...(g.paid||{})}; paid[k]={...(paid[k]||{}),...patch,at:Date.now()};
-    write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,paid})}),{btn});
+    write(async()=>fbPatch('/persons',gPaths(pid,gid,g,await enc({...rest,paid}))),{btn});
   }
   // Kártyán: ki küldte már meg a részét a vevőnek – ugyanaz az adat (g.paid), mint az Elszámolásban
   function payChips(p,g){
-    if(!g.buyer||!COMMITTED.has(g.status)||!(+g.price>0)||isArchive()) return '';
+    if(!g.buyer||!COMMITTED.has(g.status)||!(fullPrice(g)>0)||isArchive()) return '';
     const L=giversOf(g); if(!L.length||L.some(n=>/^közös$/i.test(n))) return '';
-    const b=g.buyer.toLowerCase(), share=+g.price/L.length, paid=g.paid||{};
+    const b=g.buyer.toLowerCase(), share=fullPrice(g)/L.length, paid=g.paid||{};
     const D=L.filter(n=>n.toLowerCase()!==b); if(!D.length) return '';
     return `<div class="paychips">${D.map(n=>{ const k=n.toLowerCase(), on=!!(paid[k]||{}).done;
       return `<button type="button" class="chk ${on?'on':''}" data-act="settlePaid" data-p="${p.id}" data-g="${g.id}" data-k="${esc(k)}" title="${on?'Megjött – koppints a visszavonáshoz':'Koppints, ha megjött a pénz'}">${on?'✅':'⏳'} ${esc(n)} ${fmt(share)}${on?' megjött':''}</button>`; }).join('')}</div>`;
@@ -1331,12 +1346,12 @@
     let noBuyer=0, kozos=0, used=0;
     const disp=new Map(); const nm=n=>{ const k=n.toLowerCase(); if(!disp.has(k)) disp.set(k,n); return k; };
     const items=[];   // tételes: {debtor, creditor, gift, person, share, n, paid}
-    persons.forEach(p=>p.gifts.filter(g=>yearMatch(g)&&COMMITTED.has(g.status)&&+g.price>0).forEach(g=>{
+    persons.forEach(p=>p.gifts.filter(g=>yearMatch(g)&&COMMITTED.has(g.status)&&fullPrice(g)>0&&isGrpPrimary(p.id,g)).forEach(g=>{   // közös ajándék egyszer, teljes árral
       const L=giversOf(g); if(!L.length) return;
       if(!g.buyer){ if(L.length>1) noBuyer++; return; }
       if(L.some(n=>/^közös$/i.test(n))) { kozos++; return; }
       used++;
-      const b=nm(g.buyer), share=+g.price/L.length;
+      const b=nm(g.buyer), share=fullPrice(g)/L.length;
       L.forEach(n=>{ const k=nm(n); if(k===b) return;
         const pd=(g.paid||{})[k]||{};
         items.push({debtor:k,creditor:b,g,p,share,n:L.length,paid:!!pd.done,note:pd.note||''});
@@ -1363,8 +1378,8 @@
         ${[...byCred.entries()].map(([cr,L])=>{ const o=sum(L,i=>!i.paid);
           return `<div class="sd-grp"><div class="sd-h"><span class="sd-from">${esc(disp.get(who))}</span> → <b>${esc(disp.get(cr))}</b> részére <span>${o>0?`még ${fmt(o)}`:'✔ rendezve'}</span></div>
           ${L.map(i=>`<div class="sd-it ${i.paid?'paid':''}">
-            <div class="sd-t"><b>${esc(i.g.title)}</b> <span>· ${esc(i.p.name)} ajándéka</span></div>
-            <div class="sd-m">${fmt(i.g.price)} · ${i.n} részre (1/${i.n}) → <b>${fmt(i.share)}</b></div>
+            <div class="sd-t"><b>${esc(i.g.title)}</b> <span>· ${esc(isGrp(i.g)?grpLive(i.g).map(([pp])=>findP(pp).name).join(', ')+' közös':i.p.name)} ajándéka</span></div>
+            <div class="sd-m">${fmt(fullPrice(i.g))} · ${i.n} részre (1/${i.n}) → <b>${fmt(i.share)}</b></div>
             <div class="sd-a">
               <button type="button" class="chk ${i.paid?'on':''}" data-act="settlePaid" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}">${i.paid?'✅ Fizetve':'☐ Fizetve'}</button>
               <input class="sd-note" data-p="${i.p.id}" data-g="${i.g.id}" data-k="${esc(i.debtor)}" value="${esc(i.note)}" maxlength="160" placeholder="Megjegyzés – pl. mással kompenzálva: vacsora">
@@ -1454,8 +1469,9 @@
           <div class="body">
             <div class="title">${esc(g.title)}</div>
             <div class="price">${g.price!==''&&g.price!=null?fmt(g.price):'<span style="color:var(--muted);font-weight:400">ár nincs megadva</span>'}</div>
+            ${isGrp(g)?`<div class="grp-line">👥 Közös: <b>${esc(grpLive(g).map(([pp])=>findP(pp).name).join(', '))}</b>${+g.group.total>0?` · teljes ár ${fmt(g.group.total)}`:''}</div>`:''}
             <div class="giver">🎅 ${giverOf(g)?esc(giversOf(g).join(', ')):'<i>ajándékozó nincs megadva</i>'}${shopOf(g)?` · 🏪 ${esc(shopOf(g))}`:''}</div>
-            ${g.buyer?`<div class="giver">💳 Vette: <b>${esc(g.buyer)}</b>${giversOf(g).length>1&&+g.price>0?` · fejenként ${fmt(+g.price/giversOf(g).length)} (${giversOf(g).length} fő)`:''}</div>`:''}
+            ${g.buyer?`<div class="giver">💳 Vette: <b>${esc(g.buyer)}</b>${giversOf(g).length>1&&fullPrice(g)>0?` · fejenként ${fmt(fullPrice(g)/giversOf(g).length)} (${giversOf(g).length} fő)`:''}</div>`:''}
             ${payChips(p,g)}
             ${needsBuyer(g)&&!isArchive()?`<button type="button" class="chk nobuyer" data-act="editGift" data-p="${p.id}" data-g="${g.id}">⚠ Ki vette meg? – add meg</button>`:''}
             ${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(host(link))}</a>`:''}
@@ -1500,7 +1516,7 @@
   $('#bestForm').bu.addEventListener('input',e=>{ const f=$('#bestForm'); if(!f.bs.value.trim()) f.bs.placeholder=shopFromLink(e.target.value.trim())||''; });
   function saveBest(patch,btn,errEl){
     const {pid,gid}=bctx, g=findP(pid).gifts.find(x=>x.id===gid); const {id,...rest}=g;
-    return write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,...patch})}),{btn,errEl,dlg:$('#bestDlg')});
+    return write(async()=>fbPatch('/persons',gPaths(pid,gid,g,await enc({...rest,...patch}))),{btn,errEl,dlg:$('#bestDlg')});
   }
   $('#bestForm').addEventListener('submit',e=>{
     e.preventDefault(); const f=e.target, err=$('#bestErr'), bp=parseNum(f.bp.value), bu=f.bu.value.trim();
@@ -1625,7 +1641,7 @@
   const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   function updateHistory(){
     if(!gctx) return;
-    const box=$('#giftHistory'), p=findP($('#giftPerson').value||gctx.pid);
+    const box=$('#giftHistory'), p=findP([...formPids][0]||gctx.pid);
     if(!p){ box.hidden=true; return; }
     const self=gctx.gid&&p.gifts.find(x=>x.id===gctx.gid);
     const myYear=self?giftYear(self):CUR_YEAR;
@@ -1639,15 +1655,20 @@
   }
   $('#giftForm').title.addEventListener('input',updateHistory);
   $('#giftForm').link.addEventListener('input',e=>{ const d=shopFromLink(e.target.value.trim()); $('#giftForm').shop.placeholder=d?`Linkből: ${d} (felülírható)`:'Linkből automatikus – vagy írd be (pl. Rossmann, piac)'; });
-  $('#giftPerson').addEventListener('change',updateHistory);
+  let formPids=new Set();
+  function renderPChips(){ $('#giftPersons').innerHTML=persons.map(x=>`<button type="button" class="${formPids.has(x.id)?'on':''}" data-act="pickRecip" data-p="${x.id}">${formPids.has(x.id)?'✔ ':''}${esc(x.name)}</button>`).join(''); }
+  function shareHint(){ const n=formPids.size, pr=parseNum($('#giftForm').price.value), h=$('#giftShareHint');
+    h.hidden=n<2; if(n<2) return; h.textContent=`👥 Közös ajándék ${n} főnek – a fenti ár a TELJES ár${+pr>0?`, fejenként ${fmt(pr/n)} jut`:''}. Mindegyiküknél megjelenik, a szerkesztés mindenhol frissül.`; }
+  $('#giftForm').price.addEventListener('input',shareHint);
   function openGift(pid,gid,fromIdea,photo){
     gctx={pid:pid||null,gid:gid||null,fromIdea:fromIdea||null}; setImgs([]);
     const f=$('#giftForm'); f.reset(); $('#giftErr').textContent='';
     // „Kinek” mindig látszik és módosítható → az ajándék szabadon áthelyezhető másik személyhez.
     // Fotóból indítva kötelező kiválasztani; alapértelmezés a „Ki kapja” szűrő.
     $('#giftPersonField').hidden=false;
-    $('#giftPerson').innerHTML=(pid?'':'<option value="">– válaszd ki –</option>')+persons.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-    $('#giftPerson').value=pid||fPerson.only()||'';
+    { const g0=gid&&findP(pid).gifts.find(x=>x.id===gid), L=g0&&grpLive(g0);
+      formPids=new Set(L&&L.length>1?L.map(x=>x[0]):(pid?[pid]:(fPerson.only()?[fPerson.only()]:[]))); }
+    renderPChips();
     $('#giftDlgTitle').textContent=!pid?'📷 Új ajándék fotóból':(gid?'Ajándék szerkesztése – ':fromIdea?'Ötletből ajándék – ':'Új ajándék – ')+findP(pid).name;
     if(photo){
       f.status.value='otlet'; setImgs([photo]);
@@ -1659,19 +1680,19 @@
       if(fGiver.sel.size&&!fGiver.sel.has(NONE)) f.giver.value=fGiver.labels().join(', ');
     }else if(gid){
       const g=findP(pid).gifts.find(x=>x.id===gid);
-      f.title.value=g.title||''; f.price.value=g.price===''||g.price==null?'':g.price; f.status.value=g.status||'otlet';
+      f.title.value=g.title||''; const fp=isGrp(g)?g.group.total:g.price; f.price.value=fp===''||fp==null?'':fp; f.status.value=g.status||'otlet';
       f.link.value=g.link||''; f.note.value=g.note||''; f.shop.value=g.shop||''; f.giver.value=g.giver||''; f.invoice.value=g.invoice||''; f.buyer.value=g.buyer||'';
       setImgs(imgsOf(g));
     }else{ f.status.value='otlet'; if(fGiver.sel.size&&!fGiver.sel.has(NONE)) f.giver.value=fGiver.labels().join(', '); }
     updateHistory();
-    $('#giftDlg').showModal(); (!pid&&!$('#giftPerson').value?$('#giftPerson'):f.title).focus();
+    shareHint(); $('#giftDlg').showModal(); (!formPids.size?$('#giftPersons'):f.title).focus();
   }
   $('#giftForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=e.target, err=$('#giftErr'), title=f.title.value.trim(), price=parseNum(f.price.value), link=f.link.value.trim(), image=f.image.value.trim();
     const giver=canonGiver(f.giver.value);
-    const target=$('#giftPerson').value;
-    err.textContent=!target?'Válaszd ki, kinek szól.'
+    const pids=persons.map(x=>x.id).filter(x=>formPids.has(x)), target=pids[0];
+    err.textContent=!target?'Válaszd ki, kinek szól (egy vagy több személy).'
       :!title?'A megnevezés kötelező.'
       :!giver?'Add meg, kitől kapja.'
       :(Number.isNaN(price)||price<0)?'Az ár csak nem negatív szám lehet.'
@@ -1687,9 +1708,23 @@
     const data={title,price,giver,buyer,shop,status:f.status.value,link,invoice,image:imgs[0]||'',images:imgs,note:f.note.value.trim()};
     const opts={btn:submitBtn(f),errEl:err,dlg:$('#giftDlg')};
     const {gid,fromIdea}=gctx, src=gctx.pid, pid=target;
-    if(gid){ const old=findP(src).gifts.find(x=>x.id===gid);
+    const oldG=gid&&findP(src).gifts.find(x=>x.id===gid);
+    if(pids.length>1||(oldG&&isGrp(oldG))){   // közös ajándék (vagy közösből egyénivé alakítás) – egyetlen atomikus írás
+      const n=pids.length, oldM=oldG?(grpLive(oldG)||[[src,gid]]):[], spare=oldM.filter(([pp])=>!pids.includes(pp)).map(x=>x[1]);
+      const m=pids.map(pp=>{ const hit=oldM.find(x=>x[0]===pp); return [pp, hit?hit[1]:(spare.shift()||uid())]; });
+      const keep=oldG?{paid:oldG.paid||{},bestPrice:oldG.bestPrice??'',bestShop:oldG.bestShop||'',bestUrl:oldG.bestUrl||'',bestDate:oldG.bestDate||0,autoPrice:oldG.autoPrice||0,autoShop:oldG.autoShop||'',autoUrl:oldG.autoUrl||'',autoAt:oldG.autoAt||0,autoNote:oldG.autoNote||'',arrivedAt:oldG.arrivedAt||0}:{};
+      const group=n>1?{id:(oldG&&oldG.group&&oldG.group.id)||uid(),m,total:price}:null;
+      const val=await enc({...keep,...data,price:price===''?'':price/n,group,year:oldG?giftYear(oldG):CUR_YEAR,created:oldG?(oldG.created||Date.now()):Date.now()});
+      const o={}; oldM.forEach(([pp,gg])=>{ if(!m.some(x=>x[0]===pp&&x[1]===gg)) o[`${pp}/gifts/${gg}`]=null; });
+      m.forEach(([pp,gg])=>o[`${pp}/gifts/${gg}`]=val);
+      const all={}; Object.entries(o).forEach(([k,v])=>all[k]=v);
+      if(fromIdea) all[`${src}/ideas/${fromIdea}`]=null;
+      write(()=>fbPatch('/persons',all),opts).then(ok=>{ if(ok&&n>1) toast(`✔ Közös ajándék: ${pids.map(x=>findP(x)?.name).join(', ')}`); });
+      return;
+    }
+    if(gid){ const old=oldG;
       // A szerkesztőben nem szereplő mezők (legolcsóbb ár) megőrzése – különben mentéskor elveszne
-      const keep={paid:old.paid||{},bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0,autoPrice:old.autoPrice||0,autoShop:old.autoShop||'',autoUrl:old.autoUrl||'',autoAt:old.autoAt||0,autoNote:old.autoNote||''};
+      const keep={paid:old.paid||{},bestPrice:old.bestPrice??'',bestShop:old.bestShop||'',bestUrl:old.bestUrl||'',bestDate:old.bestDate||0,autoPrice:old.autoPrice||0,autoShop:old.autoShop||'',autoUrl:old.autoUrl||'',autoAt:old.autoAt||0,autoNote:old.autoNote||'',arrivedAt:old.arrivedAt||0};
       const val=await enc({...keep,...data,year:giftYear(old),created:old.created||Date.now()});
       if(pid===src) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:val}),opts);
       // Áthelyezés: törlés a régi helyről + létrehozás az újon EGYETLEN atomikus kérésben → nem lehet duplikátum vagy elveszett ajándék
@@ -1710,7 +1745,7 @@
       const gl=p.gifts||[];
       for(let j=0;j<gl.length;j++){ const g=gl[j];
         const cr=g.created||Date.now()+j;
-        gifts[g.id||uid()]=await enc({paid:g.paid||{},buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:imgsOf(g)[0]||'',images:imgsOf(g),note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
+        gifts[g.id||uid()]=await enc({group:g.group||null,arrivedAt:g.arrivedAt||0,paid:g.paid||{},buyer:g.buyer||'',autoPrice:g.autoPrice||0,autoShop:g.autoShop||'',autoUrl:g.autoUrl||'',autoAt:g.autoAt||0,autoNote:g.autoNote||'',bestPrice:g.bestPrice??'',bestShop:g.bestShop||'',bestUrl:g.bestUrl||'',bestDate:g.bestDate||0,shop:g.shop||'',invoice:g.invoice||'',title:g.title||'',price:g.price??'',giver:g.giver||'',status:g.status||'otlet',link:g.link||'',image:imgsOf(g)[0]||'',images:imgsOf(g),note:g.note||'',year:+(g.year||seasonYear(new Date(cr))),created:cr}); }
       const ideas={};
       for(const x of (Array.isArray(p.ideas)?p.ideas:[])){ if(x&&x.text) ideas[x.id||uid()]=await enc({text:x.text,link:x.link||'',note:x.note||'',image:x.image||'',created:x.created||Date.now()}); }
       out[p.id||uid()]={d:await enc({name:p.name,budget:p.budget??'',order:i,created:p.created||Date.now()+i}),gifts,ideas};
@@ -1812,16 +1847,24 @@
       case 'clearIdeaImg': setIdeaPreview(''); break;
       case 'toCurrentYear': e.preventDefault(); fYear.value=String(CUR_YEAR); render(); break;
       case 'editGift': openGift(pid,gid); break;
+      case 'pickRecip': formPids.has(pid)?formPids.delete(pid):formPids.add(pid); renderPChips(); shareHint(); updateHistory(); break;
       case 'delGift': { const g=p.gifts.find(x=>x.id===gid);
+        if(isGrp(g)){ const L=grpLive(g), names=L.map(([pp])=>findP(pp).name).join(', ');
+          if(confirm(`„${g.title}” közös ajándék (${names}). Mindenkinél törlöd?`)){ const o={}; L.forEach(([pp,gg])=>o[`${pp}/gifts/${gg}`]=null); write(()=>fbPatch('/persons',o)); } break; }
         if(confirm(`Törlöd: „${g.title}”?`)) write(()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:null})); break; }
       case 'delPerson':
-        if(confirm(`Törlöd ${p.name} személyt, ${p.gifts.length} ajándékát (minden évből) és ${(p.ideas||[]).length} ötletét?`)) write(()=>fbPatch('/persons',{[pid]:null})); break;
+        if(confirm(`Törlöd ${p.name} személyt, ${p.gifts.length} ajándékát (minden évből) és ${(p.ideas||[]).length} ötletét?`)) write(async()=>{
+          const o={[pid]:null};   // közös ajándékoknál a többieknél marad, az ár újraosztva
+          for(const g of p.gifts){ const L=grpLive(g); if(!L||L.length<2) continue; const rest=L.filter(([pp])=>pp!==pid), n=rest.length, {id,...r}=g;
+            const tot=fullPrice(g), val=await enc({...r,price:tot===''||Number.isNaN(tot)?'':tot/n,group:n>1?{...g.group,m:rest}:null});
+            rest.forEach(([pp,gg])=>o[`${pp}/gifts/${gg}`]=val); }
+          return fbPatch('/persons',o); }); break;
       case 'arrived': { const g=p.gifts.find(x=>x.id===gid); if(!g||g.status!=='megrendelve') break;   // csak Megrendelve → Megvéve, dupla koppintás nem léptet tovább
         const {id,...rest}=g;
-        write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,status:'megveve',arrivedAt:Date.now()})}),{btn:b}).then(ok=>{ if(ok) toast(`✔ Megjött: ${g.title}`); }); break; }
+        write(async()=>fbPatch('/persons',gPaths(pid,gid,g,await enc({...rest,status:'megveve',arrivedAt:Date.now()}))),{btn:b}).then(ok=>{ if(ok) toast(`✔ Megjött: ${g.title}`); }); break; }
       case 'cycle': { const g=p.gifts.find(x=>x.id===gid), k=STATUSES.findIndex(s=>s.id===g.status);
         const {id,...rest}=g;
-        write(async()=>fbPatch(`/persons/${pid}/gifts`,{[gid]:await enc({...rest,status:STATUSES[(k+1)%STATUSES.length].id})}),{btn:b}); break; }
+        write(async()=>fbPatch('/persons',gPaths(pid,gid,g,await enc({...rest,status:STATUSES[(k+1)%STATUSES.length].id}))),{btn:b}); break; }
       case 'up': case 'down': {
         const j=act==='up'?i-1:i+1; if(!persons[j]) break;
         write(async()=>{ const upd={};
