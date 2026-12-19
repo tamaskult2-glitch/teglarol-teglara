@@ -44,7 +44,9 @@ async function exportList() {
     for (const [gid, gEnc] of Object.entries(p.gifts || {})) {
       let g; try { g = await dec(key, gEnc); } catch { continue; }
       const y = +(g.year || seasonYear(new Date(g.created || Date.now())));
-      if (g.status === 'otlet' && y === cur && g.title) items.push({ pid, gid, title: g.title, price: g.price ?? '', link: g.link || '', kinek: name });
+      const grp = g.group && Array.isArray(g.group.m) && g.group.m.length > 1 ? g.group : null;
+      if (grp && !(grp.m[0][0] === pid && grp.m[0][1] === gid)) continue;   // közös ajándék: csak egyszer keressük
+      if (g.status === 'otlet' && y === cur && g.title) items.push({ pid, gid, title: g.title, price: grp ? (grp.total ?? '') : (g.price ?? ''), link: g.link || '', kinek: name + (grp ? ' (közös)' : '') });
     }
   }
   fs.mkdirSync('arfigyelo', { recursive: true });
@@ -63,7 +65,9 @@ async function mergePrices() {
     const g = await dec(key, gEnc);
     if ((g.autoAt || 0) >= r.at) continue;                 // csak újabb találat írhat felül
     Object.assign(g, { autoPrice: +r.price, autoShop: r.shop || '', autoUrl: /^https?:\/\//i.test(r.url || '') ? r.url : '', autoAt: r.at, autoNote: r.note || '' });
-    await fb('PATCH', `${path}/persons/${r.pid}/gifts`, { [r.gid]: await enc(key, g) });
+    const val = await enc(key, g), upd = { [`${r.pid}/gifts/${r.gid}`]: val };
+    if (g.group && Array.isArray(g.group.m)) for (const [pp, gg] of g.group.m) if (await fb('GET', `${path}/persons/${pp}/gifts/${gg}`)) upd[`${pp}/gifts/${gg}`] = val;   // közös: minden MEGLÉVŐ másolat (törölt nem éled újra)
+    await fb('PATCH', `${path}/persons`, upd);
     n++;
   }
   console.log(`Beolvasztva: ${n} ár`);
