@@ -1086,18 +1086,30 @@
     loading=(async()=>{ try{ do{ again=false; await loadOnce(); }while(again); } finally{ loading=null; } })();
     return loading;
   }
-  async function loadOnce(){
-    let raw, offline=false, txt;
-    try{ raw=await fb('GET'); txt=JSON.stringify(raw); ls.set(LS_CACHE, txt); }
-    catch(_){ offline=true; txt=ls.get(LS_CACHE); try{ raw=JSON.parse(txt); }catch(__){ raw=null; } }
-    if(!KEY) return;                                   // közben kiléptek
-    if(txt===lastSig){ setSync(offline?'offline':'ok'); return; }
-    const {list,bad}=await decryptTree(raw);
-    const elf=await decryptElf(raw);
+  // Helyi gyorsítótár IndexedDB-ben (a képek miatt a localStorage 5 MB-os korlátja kevés – ott csendben elveszett a cache)
+  const idb=(()=>{ let dbp;
+    const open=()=>dbp||(dbp=new Promise((res,rej)=>{ const r=indexedDB.open('xmasGift',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }));
+    const tx=(m,f)=>open().then(db=>new Promise(res=>{ const q=f(db.transaction('kv',m).objectStore('kv')); q.onsuccess=()=>res(q.result); q.onerror=()=>res(undefined); })).catch(()=>undefined);
+    return { get:k=>tx('readonly',st=>st.get(k)), set:(k,v)=>tx('readwrite',st=>st.put(v,k)), del:k=>tx('readwrite',st=>st.delete(k)) }; })();
+  async function cacheGet(){ return (await idb.get(LS_CACHE))||ls.get(LS_CACHE)||null; }
+  function cacheSet(txt){ idb.set(LS_CACHE,txt); ls.del(LS_CACHE); }
+  async function applyTxt(txt,state){
+    let raw; try{ raw=JSON.parse(txt); }catch(_){ return; }
+    const {list,bad}=await decryptTree(raw), elf=await decryptElf(raw);
     if(!KEY) return;
     lastSig=txt; persons=list; elfState=elf;
-    setSync(offline?'offline':bad?'corrupt':'ok');
-    render();
+    setSync(state==='ok'&&bad?'corrupt':state); render();
+  }
+  async function loadOnce(){
+    // 1) Azonnali megjelenítés a helyi másolatból (pár ms), 2) a friss adat a háttérben érkezik és csak változás esetén rajzol újra
+    if(lastSig===null){ const c=await cacheGet(); if(c&&KEY&&lastSig===null) await applyTxt(c,'loading'); }
+    let txt, offline=false;
+    try{ txt=JSON.stringify(await fb('GET')); cacheSet(txt); }
+    catch(_){ offline=true; txt=await cacheGet(); }
+    if(!KEY) return;                                   // közben kiléptek
+    if(!txt){ setSync('offline'); return; }
+    if(txt===lastSig){ setSync(offline?'offline':'ok'); return; }
+    await applyTxt(txt,offline?'offline':'ok');
   }
 
   let es, debT, pollT;
@@ -1105,11 +1117,12 @@
     stopLive();
     const reload=()=>{ clearTimeout(debT); debT=setTimeout(()=>{ if(!busy) load(); },350); };
     try{
-      es=new EventSource(url());
-      es.addEventListener('put',reload); es.addEventListener('patch',reload);
+      es=new EventSource(url()); let first=true;
+      // Az első 'put' a teljes adatfa pillanatképe (ugyanaz, amit a GET már letöltött) → nem tölt újra
+      es.addEventListener('put',()=>{ if(first){ first=false; return; } reload(); }); es.addEventListener('patch',reload);
       es.onerror=()=>{ if(es&&es.readyState===2) setSync('offline'); };   // csak végleges bontásnál
     }catch(_){}
-    pollT=setInterval(()=>{ if(!busy&&document.visibilityState==='visible') load(); },45000);
+    pollT=setInterval(()=>{ if(!busy&&document.visibilityState==='visible'&&!(es&&es.readyState===1)) load(); },45000);   // csak ha az élő kapcsolat nem él
   }
   function stopLive(){ if(es){es.close(); es=null;} clearInterval(pollT); }
   // Háttérbe tett böngésző: kapcsolat és animációk leállítva; visszatéréskor tiszta újraindítás.
@@ -1160,7 +1173,7 @@
   });
   function logout(){
     stopLive(); KEY=null; DATA_PATH=null; persons=[]; lastSig=null;
-    ss.del(SS_CODE); ls.del(LS_CODE); ls.del(LS_CACHE);
+    ss.del(SS_CODE); ls.del(LS_CODE); ls.del(LS_CACHE); idb.del(LS_CACHE);
     $('#persons').innerHTML=''; $('#sumTable').innerHTML=''; $('#stats').innerHTML='';
     document.body.classList.add('locked'); $('#gate').hidden=false; $('#gateForm').code.focus();
   }
@@ -1202,6 +1215,7 @@
   const CUR_YEAR=seasonYear(new Date());
   const giftYear=g=>+(g.year||seasonYear(new Date(g.created||Date.now())));
   const fYear=$('#filterYear');
+  fYear.innerHTML=`<option value="${CUR_YEAR}">${CUR_YEAR} (idei)</option>`;   // betöltés előtt is látszik az idei év
   fYear.onchange=render;
   const selYear=()=>+fYear.value||CUR_YEAR;
   const isArchive=()=>selYear()!==CUR_YEAR;
