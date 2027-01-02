@@ -1741,7 +1741,63 @@ window.addEventListener('unhandledrejection', function(e) {
 
  <h1 style="text-align:center;line-height:1.15;">„Tégláról-téglára"</h1>
  <p id="daysSince" style="text-align:center;font-size:16px;">Az "áradás" óta eltelt napok: …</p>
- <p style="text-align:center;font-size:13px;color:var(--text-secondary);margin-top:-4px;">Utolsó frissítés: <strong>2027-01-02</strong> · Ver. 4.78</p>
+ <p style="text-align:center;font-size:13px;color:var(--text-secondary);margin-top:-4px;">Utolsó frissítés: <strong>2027-01-02</strong> · Ver. 4.79</p>
+
+ <!-- ÖSSZESÍTŐ: téglák bevezetettsége (számolva az excelData-ból) -->
+ <style>
+ #sumBlock{max-width:760px;margin:18px auto 8px;padding:16px;border:1px solid var(--border-subtle);border-radius:14px;}
+ #sumBlock .sum-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;justify-content:center;}
+ #sumBlock .sum-big{font-size:44px;font-weight:800;line-height:1;color:#0aac23;}
+ #sumBlock .sum-sub{font-size:13px;color:var(--text-secondary);}
+ #sumBlock .sum-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 6px;background:var(--border-subtle);}
+ #sumBlock .sum-leg{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--text-secondary);}
+ #sumBlock .sum-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+ #sumBlock .sum-wall{display:grid;grid-template-columns:repeat(19,1fr);gap:3px;margin:14px 0;}
+ #sumBlock .sum-wall b{aspect-ratio:1;border-radius:2px;display:block;}
+ #sumBlock .sum-cats{display:grid;gap:5px;margin-top:6px;}
+ #sumBlock .sum-cat{display:grid;grid-template-columns:120px 1fr 34px;gap:8px;align-items:center;font-size:12px;cursor:pointer;color:var(--text-main);}
+ #sumBlock .sum-cat:hover{opacity:.8;}
+ #sumBlock .sum-cat span.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+ #sumBlock .sum-cat .bar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:transparent;}
+ #sumBlock .sum-cat .t{text-align:right;color:var(--text-secondary);}
+ #sumBlock .sum-fresh{margin-top:12px;font-size:12px;text-align:center;color:var(--text-secondary);}
+ #sumBlock h3{font-size:13px;margin:14px 0 2px;color:var(--text-secondary);font-weight:600;text-align:center;}
+ </style>
+ <div id="sumBlock" aria-label="A téglák bevezetettségének összesítője">
+  <div class="sum-top"><span class="sum-big" id="sumPct">–</span><span class="sum-sub" id="sumSub"></span></div>
+  <div class="sum-bar" id="sumBar"></div>
+  <div class="sum-leg"><span><i style="background:#0aac23"></i>megvalósult</span><span><i style="background:#fbb315"></i>bejelentve</span><span><i style="background:#878787"></i>ígéret</span></div>
+  <div class="sum-wall" id="sumWall"></div>
+  <h3>Kategóriánként (kattints a szűréshez)</h3>
+  <div class="sum-cats" id="sumCats"></div>
+  <div class="sum-fresh" id="sumFresh"></div>
+ </div>
+ <script>
+ window.addEventListener('load',function(){try{
+  var C={m:'#0aac23',b:'#fbb315',i:'#878787'};
+  var rows=excelData,N=rows.length;
+  function k(r){var v=r['Változás'];return ['kész','teljesítve','megvalósult'].indexOf(v)>=0?'m':(v==='bejelentve'?'b':'i');}
+  var cnt={m:0,b:0,i:0};rows.forEach(function(r){cnt[k(r)]++;});
+  document.getElementById('sumPct').textContent=Math.round(cnt.m/N*100)+'%';
+  document.getElementById('sumSub').textContent='megvalósult ('+cnt.m+'/'+N+' tégla) · bejelentve: '+cnt.b+' · még csak ígéret: '+cnt.i;
+  document.getElementById('sumBar').innerHTML=['m','b','i'].map(function(x){return '<div style="width:'+(cnt[x]/N*100)+'%;background:'+C[x]+'"></div>';}).join('');
+  var order={m:0,b:1,i:2};
+  document.getElementById('sumWall').innerHTML=rows.slice().sort(function(a,b){return order[k(a)]-order[k(b)];}).map(function(r){return '<b style="background:'+C[k(r)]+'" title="'+String(r['TiSZa ígéret']).replace(/"/g,'&quot;')+'"></b>';}).join('');
+  var cat={};rows.forEach(function(r){var c=r['Kategória'];cat[c]=cat[c]||{m:0,b:0,i:0,t:0};cat[c][k(r)]++;cat[c].t++;});
+  var mx=Math.max.apply(null,Object.keys(cat).map(function(c){return cat[c].t;}));
+  document.getElementById('sumCats').innerHTML=Object.keys(cat).sort(function(a,b){return cat[b].t-cat[a].t;}).map(function(c){var o=cat[c];
+   return '<div class="sum-cat" data-c="'+c.replace(/"/g,'&quot;')+'"><span class="n">'+c+'</span><div class="bar" style="width:'+(o.t/mx*100)+'%">'+['m','b','i'].map(function(x){return '<div style="width:'+(o[x]/o.t*100)+'%;background:'+C[x]+'"></div>';}).join('')+'</div><span class="t">'+o.t+'</span></div>';}).join('');
+  document.querySelectorAll('#sumCats .sum-cat').forEach(function(el){el.addEventListener('click',function(){
+   var t=document.querySelector('.sidebar .cat-item[data-cat="'+el.getAttribute('data-c')+'"]');if(t)t.click();});});
+  var ds=rows.map(function(r){return r['Frissítés'];}).filter(Boolean).sort();
+  var mxd=ds[ds.length-1],mnd=ds[0];
+  var now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  function days(s){var p=s.split('-');return Math.round((t0-new Date(+p[0],p[1]-1,+p[2]))/864e5);}
+  var n30=rows.filter(function(r){return r['Frissítés']&&days(r['Frissítés'])<=30;}).length;
+  var fmt=function(s){var p=s.split('-');return p[0]+'. '+['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'][p[1]-1]+' '+(+p[2])+'.';};
+  document.getElementById('sumFresh').textContent='Adatok frissessége: legutóbbi tégla-frissítés '+fmt(mxd)+' ('+days(mxd)+' napja) · '+n30+'/'+N+' tégla frissítve az elmúlt 30 napban · legrégebbi adat: '+days(mnd)+' napos';
+ }catch(e){var b=document.getElementById('sumBlock');if(b)b.style.display='none';}});
+ </script>
 
  <!-- HALADÁSMÉRŐ KÖRDIAGRAM -->
  <div class="progress-ring-wrap" id="progressRingWrap" title="Kattints a szűréshez">
@@ -3175,6 +3231,13 @@ var safeStorage = (function() {
    <button id="timelineToggleBtn" onclick="toggleTimeline()" style="background:#c0183a;color:white;border:none;padding:10px 16px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:16px;">▼ Teljes timeline megtekintése</button>
 
    <div class="story-timeline" id="timelineContainer" style="display:none;">
+    <div class="story-tl-item">
+     <div class="story-tl-dot" style="background:#2ecc71;border:2px solid #1e9e55;"></div>
+     <div class="story-tl-content">
+      <div class="story-tl-ver">Ver. 4.79 <span class="story-tl-date">2027-01-02</span></div>
+      <div class="story-tl-desc">🧱 Új összesítő a főoldalon (megvalósult / bejelentve / ígéret arány, téglafal, kategóriánkénti állás, adatfrissesség-jelző) – mind közvetlenül a téglák adataiból számolva. 📰 Téglák frissítve a nov.–dec. hírek alapján: vagyonadó (hatályba lépett dec. 31.), adójóváírás + KATA, családi pótlék duplázása, árrésstop megszűnése (dec. 8.), EU-források (9,08 Mrd euró kifizetés elrendelve dec. 23.), 2027-es költségvetés (dec. 14.), sport-összeférhetetlenségi törvény, közmédia új vezetése, Budapest–Belgrád vonal újraindulása (jan. 9.). Több téglánál a kormányzati bejelentés és a tényleges végrehajtás közti eltérést is jelöltük (pl. 14. havi nyugdíj, pedagógus-bér, szakdolgozói béremelés).</div>
+     </div>
+    </div>
     <div class="story-tl-item">
      <div class="story-tl-dot" style="background:#FF9933;border:2px solid #cc7a1f;"></div>
      <div class="story-tl-content">
