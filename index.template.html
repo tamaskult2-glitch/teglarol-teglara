@@ -1352,12 +1352,24 @@ window.addEventListener('unhandledrejection', function(e) {
 </div>
 <script>
 (function(){
-  /* Végleges kimerevítés: az oldal tartalma nem érhető el. */
+  /* Kimerevítés: csak a tulajdonos léphet tovább (link: #kulcs=...). Megjegyzés: kliensoldali védelem, nem valódi hozzáférés-védelem. */
   var gate=document.getElementById('nyGate'); if(!gate) return;
-  document.documentElement.style.overflow='hidden';
-  Array.prototype.forEach.call(document.body.children,function(el){
-    if(el!==gate && el.tagName!=='SCRIPT' && el.tagName!=='STYLE'){ el.setAttribute('inert',''); el.setAttribute('aria-hidden','true'); }
-  });
+  var HASH='2f8b0198edcee6e4431d4ccb69e64f282b4c5453c3c99a532fecd4a116a2f4ca';
+  function open(){ gate.remove(); document.documentElement.style.overflow='';
+    Array.prototype.forEach.call(document.body.children,function(el){el.removeAttribute('inert');el.removeAttribute('aria-hidden');}); }
+  function lock(){
+    document.documentElement.style.overflow='hidden';
+    Array.prototype.forEach.call(document.body.children,function(el){
+      if(el!==gate && el.tagName!=='SCRIPT' && el.tagName!=='STYLE'){ el.setAttribute('inert',''); el.setAttribute('aria-hidden','true'); }
+    });
+  }
+  lock();
+  function sha(t){ return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');}); }
+  function check(k){ return sha(k).then(function(h){return h===HASH;}); }
+  var stored=null; try{stored=localStorage.getItem('nyKey');}catch(e){}
+  var m=(location.hash||'').match(/kulcs=([^&]+)/);
+  var key=m?decodeURIComponent(m[1]):stored;
+  if(key&&window.crypto&&crypto.subtle){ check(key).then(function(ok){ if(ok){ try{localStorage.setItem('nyKey',key);}catch(e){} if(m){history.replaceState(null,'',location.pathname+location.search);} open(); } else { try{localStorage.removeItem('nyKey');}catch(e){} } }); }
 })();
 </script>
 <!-- ========= /ÚJÉVI KAPU ========= -->
