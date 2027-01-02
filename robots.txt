@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /notify.html
+Sitemap: https://teglarol-teglara.hu/sitemap.xml

@@ -175,7 +175,7 @@ button:disabled {
 📊 Pénztárcaindex, Index, Mérleg frissítve</textarea>
 
     <label for="emailsInput">📧 Feliratkozók (vesszővel elválasztva):</label>
-    <textarea id="emailsInput" placeholder="email1@example.com, email2@example.com">torolt@example.com,torolt@example.com,tamaskult2@icloud.com,torolt@example.com,torolt@example.com,torolt@example.com</textarea>
+    <textarea id="emailsInput" placeholder="Illeszd be egyszer a listát – ez a böngésződben megmarad (nem kerül a repóba)"></textarea>
 
     <button id="sendBtn" onclick="sendAll()">
       <span id="btnText">📧 Értesítő küldése</span>
@@ -199,6 +199,13 @@ const CONFIG = {
 
 // Inicializálás
 emailjs.init(CONFIG.publicKey);
+
+// A feliratkozók listája csak ebben a böngészőben tárolódik (a repó publikus!)
+(function(){
+  var el=document.getElementById('emailsInput');
+  try{ el.value=localStorage.getItem('subsList')||''; }catch(e){}
+  el.addEventListener('input',function(){ try{ localStorage.setItem('subsList',el.value); }catch(e){} });
+})();
 
 // Template frissítése típus alapján
 function updateTemplate() {
